@@ -1,0 +1,91 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Outfit:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 20 33% 98%;
+    --foreground: 340 20% 12%;
+
+    --card: 20 40% 97%;
+    --card-foreground: 340 20% 12%;
+
+    --popover: 20 40% 97%;
+    --popover-foreground: 340 20% 12%;
+
+    --primary: 340 65% 47%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 20 50% 93%;
+    --secondary-foreground: 340 20% 18%;
+
+    --muted: 20 30% 94%;
+    --muted-foreground: 340 10% 45%;
+
+    --accent: 35 80% 55%;
+    --accent-foreground: 35 80% 15%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 20 25% 88%;
+    --input: 20 25% 88%;
+    --ring: 340 65% 47%;
+
+    --radius: 0.75rem;
+
+    --coral: 12 85% 62%;
+    --coral-foreground: 0 0% 100%;
+    --blush: 350 50% 90%;
+    --champagne: 38 60% 85%;
+    --rose-gold: 15 45% 72%;
+
+    --sidebar-background: 20 33% 98%;
+    --sidebar-foreground: 340 20% 12%;
+    --sidebar-primary: 340 65% 47%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 20 50% 93%;
+    --sidebar-accent-foreground: 340 20% 18%;
+    --sidebar-border: 20 25% 88%;
+    --sidebar-ring: 340 65% 47%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-body antialiased;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-display;
+  }
+}
+
+@layer utilities {
+  .glass-card {
+    @apply bg-card/80 backdrop-blur-md border border-border/50 shadow-lg;
+  }
+
+  .gradient-hero {
+    background: linear-gradient(
+      135deg,
+      hsl(350 50% 90%) 0%,
+      hsl(38 60% 85%) 50%,
+      hsl(var(--background)) 100%
+    );
+  }
+
+  .gradient-coral {
+    background: linear-gradient(
+      135deg,
+      hsl(var(--primary)) 0%,
+      hsl(12 85% 62%) 100%
+    );
+  }
+}
