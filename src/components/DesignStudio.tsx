@@ -102,14 +102,14 @@ const DesignStudio = ({ onSelect, selected }: DesignStudioProps) => {
 
         {/* Custom upload */}
         <motion.div
-          className="max-w-md mx-auto"
+          className="max-w-4xl mx-auto grid md:grid-cols-2 gap-6 items-start"
           initial={{ opacity: 0 }}
           whileInView={{ opacity: 1 }}
           viewport={{ once: true }}
         >
-          <div className="text-center mb-4">
-            <p className="font-body text-muted-foreground text-sm">— or —</p>
-          </div>
+        {/* Left side text */}
+        <div>
+
           {customImage ? (
             <div className="relative rounded-2xl overflow-hidden border-2 border-primary">
               <img src={customImage} alt="Your custom design" className="w-full aspect-square object-cover" />
@@ -133,6 +133,7 @@ const DesignStudio = ({ onSelect, selected }: DesignStudioProps) => {
               <span className="font-body text-xs text-muted-foreground/60">PNG, JPG up to 10MB</span>
             </button>
           )}
+
           <input
             ref={fileRef}
             type="file"
@@ -140,8 +141,47 @@ const DesignStudio = ({ onSelect, selected }: DesignStudioProps) => {
             className="hidden"
             onChange={handleUpload}
           />
+          </div>
+
+
+
+          {/* RIGHT SIDE → input */}
+
+
+            <div className="w-full border-2 border-primary/30 rounded-2xl p-4 flex flex-col gap-3">
+              <p className="font-display font-semibold text-lg">
+                Describe Your Design
+              </p>
+
+              <textarea
+                placeholder="e.g. pastel pink nails with gold accents and floral patterns..."
+                className="w-full h-32 p-3 rounded-lg border border-primary/20 focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"
+                onChange={(e) =>
+                  onSelect({
+                    type: "custom",
+                    name: e.target.value || "Custom Prompt",
+                    image: customImage || "",
+                  })
+                }
+              />
+
+              <button
+                className="mt-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground font-medium hover:opacity-90 transition"
+                onClick={() =>
+                  onSelect({
+                    type: "custom",
+                    name: "AI Generated Design",
+                    image: customImage || "",
+                  })
+                }
+              >
+                Generate Design
+              </button>
+            </div>
+
         </motion.div>
       </div>
+
     </section>
   );
 };
