@@ -2,8 +2,9 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 
-// https://vitejs.dev/config/
+// Replace REPO_NAME with your GitHub repo name
 export default defineConfig(({ mode }) => ({
+  base: "/REPO_NAME/",
   server: {
     host: "::",
     port: 8080,
