@@ -24,7 +24,7 @@ const steps = [
     icon: MousePointerClick,
     title: "Pick Shape & Size",
     description:
-      "Select your preferred nail shape — almond, coffin, stiletto & more — and find your perfect fit from XS to XL.",
+      "Select your preferred nail shape — almond, coffin, stiletto & more — and find your perfect fit from our size chart.",
   },
   {
     icon: CreditCard,
@@ -34,9 +34,9 @@ const steps = [
   },
   {
     icon: Package,
-    title: "Collect from Our Machine",
+    title: "Delivery to your doorstep",
     description:
-      "Head to our vending machine, scan your order code, and pick up your freshly prepared press-on nails in minutes.",
+      "Track your delivery in real-time and get your custom nails delivered within a week, ready to wear right out of the box.",
   },
 ];
 

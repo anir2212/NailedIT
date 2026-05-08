@@ -10,6 +10,7 @@ import shapeCoffin from "@/assets/shape-coffin.png";
 import shapeBallerina from "@/assets/shape-ballerina.png";
 import shapeLipstick from "@/assets/shape-lipstick.png";
 import shapeFlare from "@/assets/shape-flare.png";
+import sizeChart from "@/assets/sizechart-nails.jpg";
 
 const shapes = [
   { id: "oval", label: "Oval", image: shapeOval },
@@ -24,11 +25,11 @@ const shapes = [
   { id: "flare", label: "Flare", image: shapeFlare },
 ];
 
-const sizes = ["XS", "S", "M", "L", "XL"];
+const sizes = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"];
 
 export interface NailOptions {
   shape: string;
-  size: string;
+  sizes: string[];
 }
 
 interface NailSelectorProps {
@@ -37,6 +38,25 @@ interface NailSelectorProps {
 }
 
 const NailSelector = ({ options, onChange }: NailSelectorProps) => {
+
+  const toggleSize = (size: string) => {
+    const currentSizes = options.sizes || [];
+
+    if (currentSizes.includes(size)) {
+      onChange({
+        ...options,
+        sizes: currentSizes.filter((s) => s !== size),
+      });
+      return;
+    }
+
+    if (currentSizes.length < 5) {
+      onChange({
+        ...options,
+        sizes: [...currentSizes, size],
+      });
+    }
+  };
   return (
     <section className="py-24">
       <div className="container mx-auto px-6">
@@ -108,13 +128,20 @@ const NailSelector = ({ options, onChange }: NailSelectorProps) => {
             <h3 className="font-display text-xl font-semibold text-foreground mb-6 text-center">
               Nail Size
             </h3>
-            <div className="flex justify-center gap-3">
+            <div className="flex justify-center mb-6">
+                <img
+                  src={sizeChart}
+                  alt="Nail Size Chart"
+                  className="w-96 rounded-xl shadow-md object-contain"
+                />
+              </div>
+            <div className="flex flex-wrap justify-center gap-3">
               {sizes.map((size) => {
-                const active = options.size === size;
+                const active = options.sizes?.includes(size);
                 return (
                   <motion.button
                     key={size}
-                    onClick={() => onChange({ ...options, size })}
+                    onClick={() => toggleSize(size)}
                     className={`w-14 h-14 rounded-full font-body font-semibold text-sm border-2 transition-all duration-300 ${
                       active
                         ? "gradient-coral text-primary-foreground border-transparent shadow-md"

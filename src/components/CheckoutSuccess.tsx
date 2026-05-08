@@ -27,7 +27,7 @@ const CheckoutSuccess = ({ onReset }: CheckoutSuccessProps) => {
           You <span className="italic text-primary">NAILed</span> IT!
         </h1>
         <p className="text-lg text-muted-foreground font-body mb-8 leading-relaxed">
-          Your custom press-on nails are being prepared. Head to the nearest vending machine to pick them up!
+          Your custom press-on nails are being prepared. Click below to track your order!
         </p>
 
         <div className="glass-card rounded-2xl p-6 mb-8">
@@ -36,7 +36,7 @@ const CheckoutSuccess = ({ onReset }: CheckoutSuccessProps) => {
             <span className="font-body font-medium">Order #NIT-{Math.floor(Math.random() * 9000 + 1000)}</span>
           </div>
           <p className="text-sm text-muted-foreground font-body mt-2">
-            Estimated pickup: 3 minutes
+            Estimated pickup: 1 week
           </p>
         </div>
 

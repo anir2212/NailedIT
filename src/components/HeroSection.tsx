@@ -33,7 +33,7 @@ const HeroSection = ({ onGetStarted, onHowItWorks }: HeroSectionProps) => {
               <span className="italic text-primary">IT</span>
             </h1>
             <p className="text-lg md:text-xl text-muted-foreground font-body font-light max-w-md mb-8 leading-relaxed">
-              Design your dream nails, order in seconds, and pick up from our vending machine. It's nail art, reinvented.
+              Design your dream nails, order in seconds, and get them delivered within a week. It's nail art, reinvented.
             </p>
             <div className="flex gap-4">
               <button
@@ -71,8 +71,8 @@ const HeroSection = ({ onGetStarted, onHowItWorks }: HeroSectionProps) => {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.8 }}
             >
-              <p className="text-sm font-body text-muted-foreground">Ready in</p>
-              <p className="text-2xl font-display font-bold text-primary">3 minutes</p>
+              <p className="text-sm font-body text-muted-foreground">Delivered in</p>
+              <p className="text-2xl font-display font-bold text-primary">1 week</p>
             </motion.div>
           </motion.div>
         </div>

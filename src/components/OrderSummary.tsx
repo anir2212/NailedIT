@@ -64,7 +64,7 @@ const OrderSummary = ({ design, nailOptions, onCheckout }: OrderSummaryProps) =>
           </button>
 
           <p className="text-center text-xs text-muted-foreground font-body mt-4">
-            Pick up from the nearest NAILed IT vending machine
+            Get your custom nails delivered to your doorstep in 3-5 business days!
           </p>
         </motion.div>
       </div>
