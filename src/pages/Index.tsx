@@ -3,6 +3,11 @@ import { useLocation } from "react-router-dom";
 import HeroSection from "@/components/HeroSection";
 import DesignStudio, { DesignChoice } from "@/components/DesignStudio";
 import NailSelector, { NailOptions } from "@/components/NailSelector";
+
+const initialNailOptions = (): NailOptions => ({
+  shape: "almond",
+  sizes: { Thumb: "", Index: "", Middle: "", Ring: "", Pinky: "" },
+});
 import OrderSummary from "@/components/OrderSummary";
 import CheckoutSuccess from "@/components/CheckoutSuccess";
 import HowItWorksDialog from "@/components/HowItWorksDialog";
@@ -13,7 +18,7 @@ interface IndexProps {
 }
 
 const Index = ({ selectedDesign, setSelectedDesign }: IndexProps) => {
-  const [nailOptions, setNailOptions] = useState<NailOptions>({ shape: "almond", size: "M" });
+  const [nailOptions, setNailOptions] = useState<NailOptions>(initialNailOptions);
   const [checkedOut, setCheckedOut] = useState(false);
   const [howItWorksOpen, setHowItWorksOpen] = useState(false);
   const studioRef = useRef<HTMLDivElement>(null);
@@ -35,7 +40,7 @@ const Index = ({ selectedDesign, setSelectedDesign }: IndexProps) => {
 
   const handleReset = () => {
     setSelectedDesign(null);
-    setNailOptions({ shape: "almond", size: "M" });
+    setNailOptions(initialNailOptions());
     setCheckedOut(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };

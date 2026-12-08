@@ -29,8 +29,22 @@ const sizes = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"];
 
 export interface NailOptions {
   shape: string;
-  sizes: string[];
+  sizes: {
+      Thumb: string;
+      Index: string;
+      Middle: string;
+      Ring: string;
+      Pinky: string;
+    };
 }
+
+const fingers = [
+  { key: "Thumb", label: "Thumb" },
+  { key: "Index", label: "Index" },
+  { key: "Middle", label: "Middle" },
+  { key: "Ring", label: "Ring" },
+  { key: "Pinky", label: "Pinky" },
+];
 
 interface NailSelectorProps {
   options: NailOptions;
@@ -39,24 +53,6 @@ interface NailSelectorProps {
 
 const NailSelector = ({ options, onChange }: NailSelectorProps) => {
 
-  const toggleSize = (size: string) => {
-    const currentSizes = options.sizes || [];
-
-    if (currentSizes.includes(size)) {
-      onChange({
-        ...options,
-        sizes: currentSizes.filter((s) => s !== size),
-      });
-      return;
-    }
-
-    if (currentSizes.length < 5) {
-      onChange({
-        ...options,
-        sizes: [...currentSizes, size],
-      });
-    }
-  };
   return (
     <section className="py-24">
       <div className="container mx-auto px-6">
@@ -124,36 +120,51 @@ const NailSelector = ({ options, onChange }: NailSelectorProps) => {
           </div>
 
           {/* Size picker */}
-          <div>
-            <h3 className="font-display text-xl font-semibold text-foreground mb-6 text-center">
-              Nail Size
-            </h3>
-            <div className="flex justify-center mb-6">
-                <img
-                  src={sizeChart}
-                  alt="Nail Size Chart"
-                  className="w-96 rounded-xl shadow-md object-contain"
-                />
-              </div>
-            <div className="flex flex-wrap justify-center gap-3">
-              {sizes.map((size) => {
-                const active = options.sizes?.includes(size);
-                return (
-                  <motion.button
-                    key={size}
-                    onClick={() => toggleSize(size)}
-                    className={`w-14 h-14 rounded-full font-body font-semibold text-sm border-2 transition-all duration-300 ${
-                      active
-                        ? "gradient-coral text-primary-foreground border-transparent shadow-md"
-                        : "border-border text-foreground hover:border-primary/30 bg-card"
-                    }`}
-                    whileTap={{ scale: 0.95 }}
-                  >
-                    {size}
-                  </motion.button>
-                );
-              })}
+          <div className="space-y-6">
+            <div className="flex justify-center">
+              <img
+                src={sizeChart}
+                alt="Nail size chart showing measurements for each size"
+                className="w-96 rounded-lg shadow-md object-contain"
+                loading="lazy"
+              />
             </div>
+            {fingers.map((finger) => (
+              <div key={finger.key}>
+                <p className="text-center font-medium mb-3 text-foreground">
+                  {finger.label}
+                </p>
+
+                <div className="flex flex-nowrap justify-center gap-3 overflow-x-auto">
+                  {sizes.map((size) => {
+                    const active = options.sizes?.[finger.key] === size;
+
+                    return (
+                      <motion.button
+                        key={size}
+                        onClick={() =>
+                          onChange({
+                            ...options,
+                            sizes: {
+                              ...options.sizes,
+                              [finger.key]: size,
+                            },
+                          })
+                        }
+                        className={`w-14 h-14 rounded-full font-body font-semibold text-sm border-2 transition-all duration-300 ${
+                          active
+                            ? "gradient-coral text-primary-foreground border-transparent shadow-md"
+                            : "border-border text-foreground hover:border-primary/30 bg-card"
+                        }`}
+                        whileTap={{ scale: 0.95 }}
+                      >
+                        {size}
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>

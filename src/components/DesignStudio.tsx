@@ -1,36 +1,84 @@
 import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, X, Check } from "lucide-react";
+import { Upload, X, Check, Sparkles } from "lucide-react";
+import { toast } from "sonner";
 import { designFamilies } from "@/data/designVariants";
 
 export interface DesignChoice {
   type: "preset" | "custom";
   name: string;
+  /** Empty for a text-only custom request (no uploaded image yet). */
   image: string;
+  /** Free-text notes for the nail artist. */
+  note?: string;
 }
 
 interface DesignStudioProps {
-  onSelect: (design: DesignChoice) => void;
+  onSelect: (design: DesignChoice | null) => void;
   selected: DesignChoice | null;
 }
 
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
 const DesignStudio = ({ onSelect, selected }: DesignStudioProps) => {
-  const [customImage, setCustomImage] = useState<string | null>(null);
+  // Restore an existing custom selection when returning to this page.
+  const [customImage, setCustomImage] = useState<string | null>(
+    selected?.type === "custom" && selected.image ? selected.image : null,
+  );
+  const [note, setNote] = useState(selected?.type === "custom" ? selected.note ?? "" : "");
   const fileRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+
+  // Blob URLs are revoked only when replaced or removed (not on unmount),
+  // because the selected design is still shown in the order after navigation.
+  const releaseImage = (url: string | null) => {
+    if (url?.startsWith("blob:")) URL.revokeObjectURL(url);
+  };
+
+  const selectCustom = (image: string | null, noteText: string) => {
+    onSelect({
+      type: "custom",
+      name: image ? "Your Custom Design" : "Custom Design Request",
+      image: image ?? "",
+      note: noteText.trim() || undefined,
+    });
+  };
 
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please upload an image file (PNG or JPG).");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      toast.error("That image is over 10MB. Please choose a smaller file.");
+      e.target.value = "";
+      return;
+    }
     const url = URL.createObjectURL(file);
+    releaseImage(customImage);
     setCustomImage(url);
-    onSelect({ type: "custom", name: "Your Custom Design", image: url });
+    selectCustom(url, note);
   };
 
   const clearCustom = () => {
+    releaseImage(customImage);
     setCustomImage(null);
     if (fileRef.current) fileRef.current.value = "";
+    // Don't leave a removed upload selected in the order.
+    if (selected?.type === "custom") onSelect(null);
+  };
+
+  const saveNote = () => {
+    if (!customImage && !note.trim()) {
+      toast.error("Upload a design or describe what you'd like first.");
+      return;
+    }
+    selectCustom(customImage, note);
+    toast.success(customImage ? "Notes added to your custom design." : "Custom design request saved.");
   };
 
   return (
@@ -145,43 +193,41 @@ const DesignStudio = ({ onSelect, selected }: DesignStudioProps) => {
 
 
 
-          {/* RIGHT SIDE → input */}
-
-
+          {/* RIGHT SIDE → notes for the artist */}
             <div className="w-full border-2 border-primary/30 rounded-2xl p-4 flex flex-col gap-3">
               <p className="font-display font-semibold text-lg">
                 Describe Your Design
               </p>
+              <p className="text-sm text-muted-foreground font-body -mt-2">
+                Colours, charms, finish, accent nails. Our nail artist reads this with your upload.
+              </p>
 
               <textarea
+                value={note}
+                maxLength={1000}
                 placeholder="e.g. pastel pink nails with gold accents and floral patterns..."
                 className="w-full h-32 p-3 rounded-lg border border-primary/20 focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"
-                onChange={(e) =>
-                  onSelect({
-                    type: "custom",
-                    name: e.target.value || "Custom Prompt",
-                    image: customImage || "",
-                  })
-                }
+                onChange={(e) => setNote(e.target.value)}
               />
 
               <button
                 className="mt-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground font-medium hover:opacity-90 transition"
-                onClick={() =>
-                  onSelect({
-                    type: "custom",
-                    name: "AI Generated Design",
-                    image: customImage || "",
-                  })
-                }
+                onClick={saveNote}
               >
-                Generate Design
+                {customImage ? "Add notes to my design" : "Request this custom design"}
               </button>
+
+              <div
+                className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-dashed border-primary/30 text-sm text-muted-foreground font-body"
+                aria-disabled="true"
+              >
+                <Sparkles className="w-4 h-4 text-primary/60" />
+                AI design generation: coming soon
+              </div>
             </div>
 
         </motion.div>
       </div>
-
     </section>
   );
 };
