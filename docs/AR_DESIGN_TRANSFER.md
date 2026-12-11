@@ -378,6 +378,160 @@ a guess on that second question even with the first one answered.
 
 ---
 
+## Addendum: a sustained frame-loop measurement, replacing the still-photo figure
+
+Everything above this point, including the "~14-17ms for 5 nails" figure, came from a handful of
+**discrete still-photo calls** -- a number of individual `performance.now()`-bracketed calls to
+`paintCurvedHand`, not a loop running at camera frame rate. That excludes exactly the things that
+matter for a live camera loop: per-frame allocation and GC pressure (`paintCurvedHand` allocates a
+fresh `ImageData` every call; `paintCurvedNail` allocates a fresh `<canvas>` per nail per call),
+canvas-state churn, and competition with MediaPipe's own per-frame work. Two prior passes declined
+to wire curvature into `LiveTryOn.tsx` for exactly this reason, so this addendum replaces the
+still-photo figure with a real sustained-loop measurement rather than another still-photo number.
+
+### What was built
+
+- `src/features/nailpaint/perfStats.ts` -- pure, unit-tested (`perfStats.test.ts`, 15 tests)
+  percentile/summary helpers: `percentileOfSorted` (nearest-rank with linear interpolation, `NaN`
+  for an empty input, clamps an out-of-range `p`) and `summarizeFrameDurations` (drops non-finite
+  samples, returns `{ count, p50, p95, p99, min, max, mean, over16, over33 }`, where `over16`/`over33`
+  count frames exceeding the 60fps (`16.7ms`) and 30fps (`33.3ms`) budgets). No DOM, no canvas, no
+  timers -- it only summarises an array of numbers someone else measured.
+- A benchmark mode added directly to `CurvedNailLab.tsx` (not a new page, so it needed no new
+  route and did not touch `App.tsx`): a "Run frame-loop benchmark (300 frames/mode)" button
+  (`data-testid="run-benchmark"`), enabled once a design atlas and a hand photo are loaded. Its
+  handler (`runBenchmark`) runs **a single `requestAnimationFrame` loop of 300 ticks**; on every
+  tick it times `drawNails` (today's flat centre-crop path, unchanged) into a persistent, once-created
+  offscreen canvas, then times `paintCurvedHand` (the curvature-aware path, unchanged) with the
+  already-built atlas, pushing both durations to separate arrays. Both modes are therefore measured
+  **inside the identical loop**, at the identical frame cadence, not in two separate runs. The result
+  (`{ frames, flat, curved, ua }`, each of `flat`/`curved` a `summarizeFrameDurations` output) is
+  rendered as JSON in `data-testid="bench-results"`.
+- **Where the atlas build sits, explicitly**: the `atlas` value `runBenchmark` reads is the React
+  state already populated by the design-photo upload flow, long before the button is ever clickable
+  -- `buildDesignAtlas`/`resolveDesignAtlas` run exactly once, on upload, never inside the
+  `requestAnimationFrame` loop. The loop only ever reads `atlas[finger].texture`. Likewise the
+  flat-mode offscreen `<canvas>` is created once, immediately before the loop starts, and reused for
+  all 300 ticks -- never recreated per frame -- matching how `LiveTryOn.tsx`'s own persistent
+  `<canvas>` is used. Nothing about atlas construction is included in any sample below.
+
+### How it was run
+
+Playwright, driving the installed Google Chrome headlessly (`chromium.launch({ channel: "chrome",
+headless: true })`), imported by absolute path from this repo's own `node_modules`, against
+`npx vite --port 5181` serving this repo. `prototype-results/nail-paint/inputs/2.png` as the design
+photo, `1.jpg` as the hand photo (both have exactly one MediaPipe-detected hand; confirmed by the
+page itself reporting "Design atlas built for 5/5 fingers" / "Branch A: real nails detected and
+segmented from this photo" on every run). Both file inputs were driven with `page.setInputFiles` on
+`[data-testid="design-file"]` / `[data-testid="hand-file"]` (they are hidden inside styled labels).
+The shared machine-wide CPU lock was held only for the two measurement runs themselves (`mkdir
+.agent_locks/cpu.lock`, released immediately after); `uptime` during the run showed a load average
+of ~6.4 on an 11-logical-core machine with 3 other users logged in, i.e. **this machine was not
+idle during the measurement** -- see the hardware caveat below.
+
+### Result: 300 frames per mode, same requestAnimationFrame loop, repeated twice
+
+**Hardware/software**: Apple MacBook Pro, Apple M3 Pro, 18GB RAM, macOS; Headless Google Chrome
+158.0.0.0 (via Playwright's `channel: "chrome"`), full `UA`:
+`Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko)
+HeadlessChrome/158.0.0.0 Safari/537.36` (Chrome reports an Intel UA string under Rosetta-style
+headless shell emulation even on this Apple Silicon machine; the hardware above is the real,
+physical hardware this ran on).
+
+**Run 1** (300 frames/mode):
+
+| mode | count | p50 (ms) | p95 (ms) | p99 (ms) | max (ms) | mean (ms) | frames > 16.7ms | frames > 33.3ms |
+|---|---|---|---|---|---|---|---|---|
+| flat (today's centre-crop) | 300 | 0.10 | 0.20 | 0.30 | 0.40 | 0.134 | 0 | 0 |
+| curved (new, curvature-aware) | 300 | 7.40 | 10.00 | 11.33 | 16.50 | 7.77 | 0 | 0 |
+
+**Run 2** (repeated immediately after, same page, same uploads, to check stability):
+
+| mode | count | p50 (ms) | p95 (ms) | p99 (ms) | max (ms) | mean (ms) | frames > 16.7ms | frames > 33.3ms |
+|---|---|---|---|---|---|---|---|---|
+| flat (today's centre-crop) | 300 | 0.10 | 0.30 | 0.30 | 0.40 | 0.143 | 0 | 0 |
+| curved (new, curvature-aware) | 300 | 8.30 | 10.00 | 13.01 | 14.80 | 8.52 | 0 | 0 |
+
+Both runs: zero frames, in either mode, exceeded the 16.7ms (60fps) budget, let alone the 33.3ms
+(30fps) one -- even the single worst frame across 600 curved-mode samples (16.50ms, run 1) sits
+right at the 60fps line rather than meaningfully over it. This **is** the sustained-loop number the
+still-photo figure couldn't provide: it already reflects 300 consecutive `paintCurvedHand` calls,
+each allocating a fresh output `ImageData` and (per nail) a fresh mask `<canvas>`, run back-to-back
+inside real `requestAnimationFrame` ticks -- exactly the allocation/GC pattern a live wiring would
+produce. It is, notably, **lower** than the discrete-call figure above (14-17ms) rather than higher:
+the discrete figure included one-time JIT/decode warm-up on a cold call; the sustained loop's samples
+are all post-warm-up, steady-state frames, which is the regime that actually matters for a loop that
+runs for seconds or minutes.
+
+The flat baseline (today's shipped path) is, as expected, roughly **55-80x cheaper per frame** than
+the curvature-aware path in this same loop (0.10ms vs. 7.4-8.3ms median) -- consistent with the
+25-30x ratio found in the earlier discrete-call comparison, on the same order of magnitude.
+
+### What this number does and does not license
+
+**It is favourable**: at camera-relevant frame budgets, 5-nail curvature-aware compositing
+comfortably fits inside even the 60fps budget on this hardware, with zero observed budget
+violations across 600 sampled frames in two independent runs.
+
+**It is not a verdict on real devices.** Headless Chrome on an Apple Silicon laptop is not a phone.
+A mid-range phone running the camera, MediaPipe's hand-tracking model, and React/canvas rendering
+all at once will be materially slower than this number for several independent reasons this harness
+does not exercise:
+- no real camera decode pipeline was running;
+- no concurrent MediaPipe `detectForVideo` work was competing for the main thread (this benchmark
+  runs on static, already-loaded `ImageData` with no live detection loop -- this is the harness's one
+  honest limitation relative to `LiveTryOn.tsx`'s actual tick, which interleaves detection and
+  painting);
+- this machine's CPU was shared with other work at the time of measurement (load average ~6.4 on 11
+  cores, 3 other logged-in users) -- the numbers above are if anything a *pessimistic* bound for an
+  otherwise-idle machine, but still say nothing about a phone's SoC;
+- mobile Safari/Chrome's canvas and GC behaviour under thermal/power constraints is simply a
+  different regime from a laptop-class CPU.
+
+These numbers bound the cost on a developer laptop in headless Chrome. They do not by themselves
+show live AR curvature mapping is viable on a mid-range phone; they only remove "we have no idea
+what this costs in a loop" as a reason to decline wiring it in.
+
+### Recommendation on wiring this into `LiveTryOn.tsx`
+
+**Viable to attempt, not yet safe to ship by default.** The measured cost is no longer the open
+question it was: at 5 nails, in a real sustained `requestAnimationFrame` loop with the real
+per-frame allocation pattern, curvature-aware compositing stayed under the 60fps budget on every
+sampled frame, twice. Combined with Branch B (`resolveDesignAtlas`, above), the two blockers recorded
+earlier in this document -- "cost is unmeasured" and "the input format doesn't match `LiveTryOn`'s
+catalogue art" -- are both now substantially addressed: cost has a real distribution, and Branch B
+means a flat catalogue image no longer needs a second hand-wearing-the-design upload before an atlas
+can be built at all.
+
+What would still have to be true before this is safe to wire in for real users, not just viable to
+try behind a flag:
+
+1. **A phone-class measurement, not just a laptop one.** This harness should be re-run (it needs no
+   changes beyond pointing it at a different device/browser) on at least one mid-range Android Chrome
+   and one iOS Safari device, ideally with the camera and MediaPipe detection actually running
+   concurrently rather than idle, before trusting the 60fps-budget result on real traffic.
+2. **Concurrent MediaPipe load included in the measurement**, not assumed away. `LiveTryOn.tsx`'s own
+   loop interleaves `detectForVideo` and painting on the same thread at an 18fps detect cadence
+   (`DETECT_INTERVAL_MS`); this benchmark's zero-violation result is for painting alone, competing
+   with nothing. The real per-frame budget is shared with detection, not exclusive to painting.
+3. **A plan for the mask-canvas allocation this already flagged.** `paintCurvedNail` still creates a
+   fresh `<canvas>` per nail per frame (noted as the first thing to profile, well before this
+   addendum); it stayed cheap enough here to pass every budget check, but caching it by `(shape,
+   rounded width, rounded length)` is still the obvious next lever if a phone-class run is tighter.
+4. **A product decision on Branch B's remaining gaps** (orientation convention, scale/tiling -- see
+   above) before defaulting a design with no hand-wearing-it photo into live AR, since Branch B is
+   the path that would actually get exercised by most catalogue designs today.
+5. **Should still ship opt-in/behind a flag first**, so a worse-than-expected result on real device
+   diversity degrades gracefully (fall back to the flat centre-crop, which this measurement confirms
+   is cheap enough to always be the safe default) rather than being relied on unconditionally from
+   day one.
+
+`LiveTryOn.tsx` and `renderer2d.ts` remain **unchanged** by this addendum, per the task's explicit
+instruction not to wire this in -- only to measure it honestly enough that the next decision can be
+made on evidence instead of a guess.
+
+---
+
 ## The input-format gap: Branch B, now implemented
 
 The section below this one is the original design proposal, left as written. This section records

@@ -12,6 +12,7 @@ import { imageToRgbMat } from "@/features/nailpaint/segment";
 import { type DesignAtlas } from "@/features/nailpaint/atlas";
 import { resolveDesignAtlas, type DesignAtlasBranch } from "@/features/nailpaint/resolveAtlas";
 import { paintCurvedHand } from "@/features/nailpaint/curvedRenderer";
+import { summarizeFrameDurations, type FrameDistribution } from "@/features/nailpaint/perfStats";
 import { fileToDataUrl, loadImage } from "@/lib/image";
 import { FINGERS, type NailShape } from "@/types/nails";
 
@@ -32,6 +33,16 @@ interface Loaded {
 }
 
 const MAX_DIM = 1200;
+
+/** Frames measured per mode by the frame-loop benchmark below -- see its doc comment. */
+const BENCH_FRAMES = 300;
+
+interface BenchResult {
+  frames: number;
+  flat: FrameDistribution;
+  curved: FrameDistribution;
+  ua: string;
+}
 
 const toImageData = async (dataUrl: string): Promise<ImageData> => {
   const el = await loadImage(dataUrl);
@@ -66,6 +77,8 @@ const CurvedNailLab = () => {
   const [shading, setShading] = useState(0.85);
   const [busy, setBusy] = useState<string | null>(null);
   const [cost, setCost] = useState<{ ms: number; nails: number } | null>(null);
+  const [bench, setBench] = useState<BenchResult | null>(null);
+  const [benchBusy, setBenchBusy] = useState(false);
   const canvasEl = useRef<HTMLCanvasElement>(null);
 
   const atlasCoverage = useMemo(() => FINGERS.filter((f) => atlas[f]).length, [atlas]);
@@ -204,7 +217,83 @@ const CurvedNailLab = () => {
     ctx.putImageData(painted, 0, 0);
   }, [hand, placements, atlas, design, mode, shape, curvature, shading]);
 
-  const fileInput = (label: string, onPick: (f: File) => void, testId: string) => (
+  /**
+   * Frame-loop measurement (docs/AR_DESIGN_TRANSFER.md: "Then answer the
+   * question you were asked" / per-frame cost section). The single-call
+   * `cost` readout above answers "how much does one call cost"; it cannot
+   * answer "is this safe at camera frame rate", because it excludes
+   * per-frame allocation/GC pressure and canvas state churn. This instead
+   * runs BOTH modes' compositing path inside the SAME
+   * `requestAnimationFrame` loop, for `BENCH_FRAMES` frames each, and
+   * records every frame's duration (not an average).
+   *
+   * The design atlas (`atlas` state) was already built once, by the design
+   * upload above, before this function is ever called -- it is only read
+   * here, never rebuilt, so atlas-construction cost is excluded from every
+   * sample exactly as it would be in a real wired-up `LiveTryOn` (atlas
+   * built once per upload, reused across frames). The flat-mode canvas is
+   * created once, before the loop, and reused for every frame -- never
+   * recreated per frame -- the same way `LiveTryOn`'s own persistent
+   * `<canvas>` is reused across its render loop.
+   *
+   * What this does NOT reproduce: a live camera decode, MediaPipe's own
+   * per-frame detection work running concurrently, or mobile-class hardware
+   * -- see the caveat printed alongside the results and
+   * docs/AR_DESIGN_TRANSFER.md.
+   */
+  const runBenchmark = async () => {
+    if (!hand) return;
+    setBenchBusy(true);
+    setBench(null);
+    try {
+      const nails = placements.map((p) => ({ placement: p, texture: atlas[p.finger]?.texture ?? null }));
+      const art = design ? { image: design.dataUrl } : null;
+
+      // One-time setup, outside the loop: a persistent canvas for flat mode
+      // (curved mode allocates its own output ImageData per call inside
+      // paintCurvedHand, which is the real per-frame allocation being
+      // measured, so nothing extra is pre-allocated for it here).
+      const flatCanvas = document.createElement("canvas");
+      flatCanvas.width = hand.img.width;
+      flatCanvas.height = hand.img.height;
+      const flatCtx = flatCanvas.getContext("2d");
+      if (!flatCtx) throw new Error("Canvas not supported");
+      flatCtx.putImageData(hand.img, 0, 0);
+
+      const flatMs: number[] = [];
+      const curvedMs: number[] = [];
+
+      await new Promise<void>((resolve) => {
+        let n = 0;
+        const tick = () => {
+          const t0 = performance.now();
+          drawNails(flatCtx, placements, { art, shape, finish: "glossy", artFit: "center-crop" });
+          const t1 = performance.now();
+          paintCurvedHand(hand.img, nails, { shape, curvature, shading });
+          const t2 = performance.now();
+          flatMs.push(t1 - t0);
+          curvedMs.push(t2 - t1);
+          n++;
+          if (n < BENCH_FRAMES) requestAnimationFrame(tick);
+          else resolve();
+        };
+        requestAnimationFrame(tick);
+      });
+
+      setBench({
+        frames: BENCH_FRAMES,
+        flat: summarizeFrameDurations(flatMs),
+        curved: summarizeFrameDurations(curvedMs),
+        ua: navigator.userAgent,
+      });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Benchmark failed.");
+    } finally {
+      setBenchBusy(false);
+    }
+  };
+
+  const fileInput =(label: string, onPick: (f: File) => void, testId: string) => (
     <label className="inline-flex items-center gap-2 gradient-coral text-primary-foreground font-body font-semibold px-5 py-2.5 rounded-full cursor-pointer">
       {label}
       <input
@@ -287,6 +376,31 @@ const CurvedNailLab = () => {
               <p className="text-xs font-mono text-muted-foreground" data-testid="cost-readout">
                 {cost.ms.toFixed(2)} ms for {cost.nails} nail{cost.nails === 1 ? "" : "s"}
               </p>
+            )}
+          </div>
+
+          <div className="space-y-2 border-t border-border pt-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void runBenchmark()}
+                disabled={benchBusy || atlasCoverage === 0}
+                data-testid="run-benchmark"
+                className="inline-flex items-center gap-2 rounded-full border-2 border-primary px-4 py-2 text-sm font-body font-semibold disabled:opacity-50"
+              >
+                {benchBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+                Run frame-loop benchmark ({BENCH_FRAMES} frames/mode)
+              </button>
+              <p className="text-xs font-body text-muted-foreground max-w-prose">
+                Measures BOTH modes' compositing path in one requestAnimationFrame loop, {BENCH_FRAMES} frames each, reporting
+                p50/p95/p99/max -- not an average -- plus frames over the 16.7ms (60fps) and 33.3ms (30fps) budgets. The design
+                atlas above is built once, before this runs, never inside the loop.
+              </p>
+            </div>
+            {bench && (
+              <pre data-testid="bench-results" className="text-xs font-mono bg-muted/50 rounded-xl p-3 overflow-x-auto">
+                {JSON.stringify(bench, null, 2)}
+              </pre>
             )}
           </div>
 
