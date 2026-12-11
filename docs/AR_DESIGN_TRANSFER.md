@@ -375,3 +375,73 @@ status is: the piece this addendum was asked to measure (per-frame paint
 cost) now has a real number, and it is favourable, but it does not by itself
 resolve the input-format mismatch above, so wiring it in now would still be
 a guess on that second question even with the first one answered.
+
+---
+
+## The input-format gap, and a concrete way to close it
+
+### The gap
+
+The curvature pipeline works end to end, but only from **an inspiration photo of a hand already wearing
+the design**. That is what `buildDesignAtlas(img, regions)` consumes: a `NailRegion` per finger carrying
+a unit axis `u` from cuticle to free edge, `cuticle` and `tip` points, a `width`, and a **binary mask**
+of the nail outline — all of which come from running MediaPipe plus `segmentNail` over a real hand.
+
+The live try-on path consumes something completely different. `NailArt` is
+`{ image: string; perFinger?: Partial<Record<Finger, string>> }` — flat image URLs with **no geometry at
+all**. `renderer2d` compensates by taking a fixed centre crop (`CENTER_CROP_FRACTION = 0.36`) of the art
+and drawing it into the nail quad.
+
+So the two halves cannot currently be joined: a catalogue design has no nails to segment, and the atlas
+builder has no way to invent them. This is an input-format mismatch, not a performance problem, and no
+amount of profiling resolves it. It is also the gap between what the pipeline does today and the thing
+originally asked for — *upload a design, see it on your own hands*.
+
+### Why it is cheap to close
+
+The repository already contains the missing piece. `src/features/vision/nailShapes.ts` exposes
+`traceNailShape(path, shape, w, h, ox, oy)` and `createNailPath(shape, w, h, ox, oy)`, which draw a true
+nail silhouette for each of the seven catalogue shapes (`oval`, `round`, `square`, `squoval`, `almond`,
+`stiletto`, `coffin`), with per-shape width scaling in `SHAPE_WIDTH_SCALE`. Rasterising one of those
+paths into a 0/255 buffer produces exactly the `mask` a `NailRegion` needs.
+
+### Proposed design: resolve an atlas from either input
+
+A single entry point, `resolveDesignAtlas(input)`, with two branches and a declared fallback:
+
+**Branch A — the design photo contains a hand (today's behaviour).** Run the existing detection and
+segmentation, build the atlas from the real regions. Highest fidelity, because the mask is the actual
+painted nail.
+
+**Branch B — the design is flat catalogue art with no hand.** Synthesise a `NailRegion` per finger
+instead of detecting one:
+- `mask` — rasterise `createNailPath(shape, w, h)` for the user's chosen shape into the art's bounding
+  box, so the design is cropped to a real nail silhouette rather than a rectangle.
+- `u` — the art's vertical axis by convention, cuticle at the bottom edge, tip at the top.
+- `width` — the silhouette's widest span, already scaled by `SHAPE_WIDTH_SCALE`.
+- Use `perFinger` art when present, otherwise the single `image` for every finger.
+
+Then `buildDesignAtlas` and the curvature mapping run **unchanged** on the result. The flat centre-crop
+stops being a separate rendering path and becomes just the degenerate case of the same pipeline.
+
+**Branch selection:** attempt A, and fall back to B when no hand is detected. That is a one-line policy
+and it is honest in both directions — the user is never silently given a worse result without the system
+knowing which path it took, so the lab page should display which branch produced the atlas.
+
+### What this does not solve, and should not be claimed
+
+- **Orientation.** Branch B assumes the art's "up" is the direction from cuticle to tip. Directional
+  designs — french tips, gradients, asymmetric motifs — will be upside down half the time unless the
+  catalogue declares an orientation. A new optional field on `NailArt` is the obvious fix and is a
+  product decision, not a technical one.
+- **Scale and tiling.** A design authored for one nail size will be stretched to another. Whether to
+  fit, fill or tile is a design decision nobody has made.
+- **No new fidelity.** Branch B cannot recover shading or texture the flat art never had. It makes the
+  design sit on a curved nail and keep the wearer's own highlights; it does not make flat art
+  photographic.
+- **Still unmeasured on a frame loop.** The measured cost (~14–17 ms for five nails) came from discrete
+  still-photo calls. Nothing here changes the fact that a sustained-frame measurement is still owed
+  before this is wired into live AR.
+
+This section is a **design proposal with no implementation behind it**. Nothing above has been built or
+measured.
