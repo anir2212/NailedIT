@@ -241,3 +241,137 @@ a flag with an unverified performance claim attached to it.
   region at all) -- the lab page surfaces this as "built for N/5 fingers",
   but a caller that doesn't check will just paint nothing on the missing
   fingers rather than erroring.
+
+## Addendum: `loadOpenCV()` resolved before the runtime was ready
+
+A later pass found and fixed a real bug that made this whole pipeline fail
+silently in a browser, even though every unit-tested pure module above was
+correct.
+
+### The bug
+
+`src/features/nailpaint/opencv.ts`'s `waitForRuntime` treated a
+`@techstark/opencv-js` build's `window.cv` **thenable settling** as the
+signal that OpenCV was ready:
+
+```ts
+if (typeof cv?.then === "function") {
+  const thenable = cv;
+  delete thenable.then;
+  return void Promise.resolve(thenable).then(resolve, reject);
+}
+```
+
+That thenable settles almost immediately -- well before the Emscripten
+runtime has actually finished initialising. At the moment it settles, `cv`
+has only Emscripten internals (`HEAP8`, `HEAPU8`, `preloadedImages`, ...) and
+`cv.Mat` is `undefined`. Any caller doing `new cv.Mat(...)` -- which
+`imageToRgbMat` does on every design/hand upload -- threw immediately,
+silently (caught by the page's generic `catch (e) { toast.error(...) }`), so
+uploading a design on `/lab/curved` (and the older `/lab/paint`) produced
+nothing: hand detection would succeed, then `imageToRgbMat` would throw and
+the page would just show a toast with no atlas and no result.
+
+### How this was proven, in a real Chrome, not jsdom
+
+jsdom never loads OpenCV at all (the `?url` script is just a path string
+under vitest), so this cannot be caught by the existing unit suite. It was
+reproduced with Playwright driving the installed Google Chrome
+(`chromium.launch({ channel: "chrome" })`) against the real dev server:
+
+```ts
+const mod = await import("/src/features/nailpaint/opencv.ts");
+const { cv } = await mod.loadOpenCV();
+typeof cv.Mat; // "undefined" at the moment loadOpenCV() resolved
+// ...then, after waiting several more seconds on the same `cv` object...
+typeof cv.Mat; // "function"
+```
+
+Measured: `loadOpenCV()` resolved after ~710ms with `typeof cv.Mat ===
+"undefined"`; waiting several more seconds on that same object, `cv.Mat`
+became `"function"`. Confirms the diagnosis exactly: the promise settles
+before the capability exists, and the object does eventually become usable
+if something actually waits for it.
+
+### The fix
+
+`waitForRuntime` still drains the thenable (so it isn't left dangling and
+nothing re-chains on it forever), but no longer treats its settling as
+readiness. The only readiness signal is now the real capability, `cv.Mat`,
+checked immediately and then polled every 50ms until it appears or the
+existing 90s timeout (`"OpenCV took too long to load."`) fires -- both
+preserved unchanged from before. `cv.onRuntimeInitialized` is also wired as
+a fast path when a build supports it, but correctness never depends on it.
+
+Re-running the same Playwright probe against the fixed code:
+`loadOpenCV()` resolved with `typeof cv.Mat === "function"` immediately
+(the opencv.js/wasm payload was by then cached by Chrome from the first
+run, so it initialised in well under a second; the resolve condition is the
+capability, not a fixed delay, so this is correct whether initialisation
+takes 700ms or 9s).
+
+A regression test, `src/features/nailpaint/opencv.test.ts`, guards this
+without a real OpenCV runtime: it injects a fake `window.cv` whose `.then`
+settles immediately but whose `Mat` only appears after a simulated delay
+(via Vitest fake timers), and asserts `loadOpenCV()` does **not** resolve
+until `Mat` exists, that it resolves immediately when `Mat` is already
+present, and that the 90s-timeout rejection message is unchanged.
+
+### Proof the fix unblocks the actual feature
+
+With the fix in place, uploading `prototype-results/nail-paint/inputs/2.png`
+as the design and `1.jpg` as the hand on `/lab/curved` (both have exactly
+one MediaPipe-detected hand; `4.jpg` has none and was not used) now
+produces a real result:
+
+- `atlas-coverage`: "Design atlas built for 5/5 fingers."
+- Curved mode `cost-readout`, steady state (first call includes one-time
+  JIT/decode warm-up and reads higher): **~14-17ms for 5 nails** (roughly
+  3ms/nail on a 900x1200 image).
+- Flat mode (today's live centre-crop path, unchanged) `cost-readout`,
+  steady state: **~0.5-0.6ms for 5 nails** -- i.e. curved mode is roughly
+  25-30x more expensive than the flat decal it's being compared against,
+  though both are cheap in absolute terms for a single still-photo call.
+- Pixel proof the canvas is genuinely painted, not blank: comparing the
+  curved-mode canvas against flat-mode canvas (same frame, mode toggled)
+  found 16,905 of 1,080,000 pixels differing by a meaningful amount, all
+  within one bounding box (`x: 241-660, y: 403-790`) that matches the
+  fingers/nails region of the photo. Comparing curved mode against the
+  *original, unpainted* hand photo (re-decoded and resized identically,
+  outside the app) found 2,012 differing pixels in a tighter sub-region of
+  that same bounding box -- fewer than the curved-vs-flat diff, which is
+  expected and correct: curved mode's shading-preserving composite is
+  designed to look closer to the wearer's real nail than flat mode's bold
+  flat decal, not identical to an unpainted nail.
+
+### Whether this was wired into `LiveTryOn.tsx` (it was not)
+
+Step 6 (opt-in live wiring) was considered and **not done**, for a reason
+beyond performance alone. The per-call numbers above are genuinely good --
+low double-digit milliseconds for 5 nails is comfortably inside even a
+tight frame budget -- but two things remain unverified and one architectural
+mismatch remains unresolved:
+
+1. **Only single still-photo calls were timed**, not a sustained loop at
+   `LiveTryOn.tsx`'s actual detect interval. `paintCurvedNail` creates a
+   fresh canvas and runs two box blurs per nail per call (noted as the
+   first thing to profile in the original pass above); cumulative GC
+   pressure or layout thrash over many seconds of continuous frames was not
+   measured here, only a handful of discrete calls on a static image.
+2. **The design-atlas input doesn't match `LiveTryOn`'s current input.**
+   `buildDesignAtlas` requires a photo of an actual hand *already wearing*
+   the design (so `segmentNail` + `extractSwatch` can extract a per-finger
+   swatch) -- exactly what this lab page asks for. `LiveTryOn.tsx` today
+   takes a flat product/catalog image with no hand in it at all
+   (`artUrlForFinger`'s centre-crop path). Wiring the atlas in behind an
+   opt-in flag would therefore need either a second, different upload flow
+   (a hand-wearing-the-design photo, collected once per design) or a
+   fallback when no such photo exists -- a product decision, not something
+   to default on the strength of a performance number alone.
+
+Given that, `LiveTryOn.tsx` and `renderer2d.ts` remain **unchanged**; the
+flat centre-crop path is exactly as it was before this pass. The honest
+status is: the piece this addendum was asked to measure (per-frame paint
+cost) now has a real number, and it is favourable, but it does not by itself
+resolve the input-format mismatch above, so wiring it in now would still be
+a guess on that second question even with the first one answered.
