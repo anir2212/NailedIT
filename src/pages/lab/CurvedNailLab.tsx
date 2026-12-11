@@ -8,8 +8,9 @@ import { computeNailPlacements, type NailPlacement } from "@/features/vision/nai
 import { drawNails, preloadArt } from "@/features/vision/renderer2d";
 import { shapes } from "@/data/nailOptions";
 import { loadOpenCV, type CV } from "@/features/nailpaint/opencv";
-import { imageToRgbMat, segmentNail, type NailRegion } from "@/features/nailpaint/segment";
-import { buildDesignAtlas, type DesignAtlas } from "@/features/nailpaint/atlas";
+import { imageToRgbMat } from "@/features/nailpaint/segment";
+import { type DesignAtlas } from "@/features/nailpaint/atlas";
+import { resolveDesignAtlas, type DesignAtlasBranch } from "@/features/nailpaint/resolveAtlas";
 import { paintCurvedHand } from "@/features/nailpaint/curvedRenderer";
 import { fileToDataUrl, loadImage } from "@/lib/image";
 import { FINGERS, type NailShape } from "@/types/nails";
@@ -53,31 +54,10 @@ const detectHands = async (img: ImageData): Promise<DetectedHand[]> => {
   return toDetectedHands(landmarker.detect(canvas));
 };
 
-/** Nail-bed regions for every finger of the first detected hand. */
-function regionsFromHand(cv: CV, mat: CV, img: ImageData, hands: DetectedHand[]): Partial<Record<NailPlacement["finger"], NailRegion>> {
-  if (hands.length === 0) return {};
-  const h = hands[0];
-  const placed = computeNailPlacements(h.landmarks, { width: img.width, height: img.height }, {
-    length: "short",
-    handedness: h.handedness,
-    handednessScore: h.score,
-  });
-  const out: Partial<Record<NailPlacement["finger"], NailRegion>> = {};
-  for (const nail of placed.nails) {
-    const dir = { x: Math.cos(nail.angle), y: Math.sin(nail.angle) };
-    const prior = {
-      cuticle: { x: nail.cuticle.x - dir.x * nail.baseLength * 0.05, y: nail.cuticle.y - dir.y * nail.baseLength * 0.05 },
-      tip: { x: nail.cuticle.x + dir.x * nail.baseLength * 1.3, y: nail.cuticle.y + dir.y * nail.baseLength * 1.3 },
-      width: nail.width,
-    };
-    out[nail.finger] = segmentNail(cv, mat, prior);
-  }
-  return out;
-}
-
 const CurvedNailLab = () => {
   const [design, setDesign] = useState<Loaded | null>(null);
   const [atlas, setAtlas] = useState<DesignAtlas>({});
+  const [branch, setBranch] = useState<DesignAtlasBranch | null>(null);
   const [hand, setHand] = useState<Loaded | null>(null);
   const [placements, setPlacements] = useState<NailPlacement[]>([]);
   const [shape, setShape] = useState<NailShape>("almond");
@@ -90,6 +70,33 @@ const CurvedNailLab = () => {
 
   const atlasCoverage = useMemo(() => FINGERS.filter((f) => atlas[f]).length, [atlas]);
 
+  /**
+   * Resolves the atlas for the current `design` with `resolveAtlas.ts`'s
+   * `resolveDesignAtlas`: Branch A (segment a detected hand) when the
+   * design photo has one, Branch B (synthesise a NailRegion from `shape`)
+   * when it doesn't -- see docs/AR_DESIGN_TRANSFER.md. Always records which
+   * branch ran, so the UI never shows a synthesised (lower-fidelity) atlas
+   * without saying so.
+   */
+  const runResolve = async (loaded: Loaded, cv: CV, forShape: NailShape) => {
+    const art = { image: loaded.dataUrl };
+    const loadFingerImage = async (url: string) => (url === loaded.dataUrl ? loaded.img : toImageData(url));
+    const resolved = await resolveDesignAtlas(cv, loaded.mat, loaded.img, loaded.hands, art, forShape, loadFingerImage);
+    setAtlas(resolved.atlas);
+    setBranch(resolved.branch);
+    const covered = resolved.coverage.length;
+    if (resolved.branch === "detected-hand" && covered < 5) {
+      toast.message(`Built a design texture for ${covered}/5 fingers (the rest weren't found cleanly).`);
+    } else if (resolved.branch === "synthetic-shape") {
+      toast.message(
+        covered === 5
+          ? `No hand found in the design photo -- synthesised a "${forShape}" nail silhouette for all 5 fingers instead.`
+          : `No hand found in the design photo -- synthesised a "${forShape}" nail silhouette for ${covered}/5 fingers.`,
+      );
+    }
+    return resolved;
+  };
+
   const loadDesign = async (file: File) => {
     setBusy("Reading the design photo…");
     try {
@@ -99,17 +106,9 @@ const CurvedNailLab = () => {
       const mat = imageToRgbMat(cv, img);
       const hands = await detectHands(img).catch(() => []);
       design?.mat.delete();
-      setDesign({ img, mat, dataUrl, hands });
-      if (hands.length === 0) {
-        setAtlas({});
-        toast.error("No hand found in the design photo. Use a photo of nails with the design, fingers spread.");
-        return;
-      }
-      const regions = regionsFromHand(cv, mat, img, hands);
-      const nextAtlas = buildDesignAtlas(img, regions);
-      setAtlas(nextAtlas);
-      const covered = FINGERS.filter((f) => nextAtlas[f]).length;
-      if (covered < 5) toast.message(`Built a design texture for ${covered}/5 fingers (the rest weren't found cleanly).`);
+      const loaded: Loaded = { img, mat, dataUrl, hands };
+      setDesign(loaded);
+      await runResolve(loaded, cv, shape);
       await preloadArt({ image: dataUrl }).catch(() => undefined);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Something went wrong reading that photo.");
@@ -117,6 +116,22 @@ const CurvedNailLab = () => {
       setBusy(null);
     }
   };
+
+  // Branch B's synthesised mask depends on the chosen shape; Branch A
+  // (a real segmented nail) does not, so only re-resolve when a synthetic
+  // atlas is showing and the shape changes under it.
+  useEffect(() => {
+    if (!design || branch !== "synthetic-shape") return;
+    void (async () => {
+      try {
+        const { cv } = await loadOpenCV();
+        await runResolve(design, cv, shape);
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Something went wrong re-building the design atlas.");
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shape]);
 
   const loadHand = async (file: File) => {
     setBusy("Finding your nails…");
@@ -210,7 +225,7 @@ const CurvedNailLab = () => {
     <PageShell
       eyebrow="Prototype"
       title="Curved nail mapping"
-      intro="Upload a photo with the design on nails, then a photo of your own hand. Compare today's flat centre-crop against a curvature-aware per-nail mapping that keeps your nails' own highlights and shadows. Runs on your device with classic computer vision; nothing is uploaded."
+      intro="Upload a design photo (nails already wearing it, or flat catalogue art with no hand in it) and a photo of your own hand. Compare today's flat centre-crop against a curvature-aware per-nail mapping that keeps your nails' own highlights and shadows. Runs on your device with classic computer vision; nothing is uploaded."
       width="wide"
     >
       {busy && (
@@ -230,9 +245,21 @@ const CurvedNailLab = () => {
               <p className="text-sm font-body text-muted-foreground" data-testid="atlas-coverage">
                 Design atlas built for {atlasCoverage}/5 fingers.
               </p>
+              {branch && (
+                <p
+                  className={`text-sm font-body font-semibold ${branch === "synthetic-shape" ? "text-amber-600" : "text-emerald-600"}`}
+                  data-testid="atlas-branch"
+                >
+                  {branch === "detected-hand"
+                    ? "Branch A: real nails detected and segmented from this photo."
+                    : `Branch B: no hand detected -- synthesised from the "${shape}" shape (flat art; lower fidelity than a real segmented nail).`}
+                </p>
+              )}
             </>
           ) : (
-            <p className="text-sm text-muted-foreground font-body">A photo of nails wearing the design, back of hand, fingers spread.</p>
+            <p className="text-sm text-muted-foreground font-body">
+              A photo of nails wearing the design (fingers spread), or flat catalogue art with no hand in it.
+            </p>
           )}
         </section>
 

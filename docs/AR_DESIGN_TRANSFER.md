@@ -378,7 +378,62 @@ a guess on that second question even with the first one answered.
 
 ---
 
-## The input-format gap, and a concrete way to close it
+## The input-format gap: Branch B, now implemented
+
+The section below this one is the original design proposal, left as written. This section records
+what a later pass actually built against it, so the document stops describing built work as a
+proposal that "has no implementation behind it."
+
+**What exists now:**
+
+- `src/features/nailpaint/syntheticRegion.ts` -- `synthesizeNailRegion(shape, imgW, imgH)`, pure and
+  fully unit tested (`syntheticRegion.test.ts`, 44 tests). It rasterises `vision/nailShapes.ts`'s
+  `traceNailShape` into a 0/255 mask via a hand-written polygon-flatten + scanline fill (no canvas, no
+  DOM -- `traceNailShape` already accepts any `PathSink`, proved headlessly by `nailShapes.test.ts`'s
+  own recorder sink, so there was no canvas call left to isolate behind a wrapper), and returns a
+  complete `NailRegion`: `u = (0, -1)`, `cuticle` at the bottom edge, `tip` at the top edge (the
+  declared art-space convention below), and `width` = the silhouette's widest row span scaled by
+  `SHAPE_WIDTH_SCALE[shape] ?? 1`. A degenerate size (zero, negative, `NaN`, `Infinity`) returns `null`
+  instead of an empty or NaN-filled buffer. `NailRegion["method"]` gained a third value, `"synthetic"`,
+  in `segment.ts` -- the only change to that file.
+- `src/features/nailpaint/resolveAtlas.ts` -- `resolveDesignAtlas(cv, mat, img, hands, art, shape,
+  loadFingerImage)`, the single entry point the proposal below asks for. Branch A
+  (`regionsFromDetectedHand` + `buildDesignAtlas`, lifted unchanged from what was inline in
+  `CurvedNailLab.tsx`) runs when `hands` is non-empty; Branch B (`synthesizeNailRegion` per finger,
+  honouring `NailArt.perFinger` and falling back to `image`) runs otherwise. `buildDesignAtlas`,
+  `extractSwatch`, the curvature modules and `renderer2d` are all called exactly as they already exist
+  -- none of them changed. The result is `{ atlas, branch, coverage }`: `branch` is
+  `"detected-hand" | "synthetic-shape"`, so a caller always knows which path produced the atlas. This
+  file is glue (loads images, calls OpenCV), so -- like `buildDesignAtlas` itself -- it has no direct
+  unit test; only the pure geometry it depends on does.
+- `CurvedNailLab.tsx` now calls `resolveDesignAtlas` instead of erroring out when the design photo has
+  no hand, and renders the branch explicitly (`data-testid="atlas-branch"`): "Branch A: real nails
+  detected and segmented from this photo" or "Branch B: no hand detected -- synthesised from the
+  '<shape>' shape...". A worse (synthetic) result is never shown without saying so. Changing the
+  selected shape re-synthesises the atlas when Branch B is active (the mask depends on the shape); it
+  does nothing when Branch A is active (a real segmented mask doesn't depend on the catalogue shape).
+
+**What this does not solve, confirmed by building it (not just predicted):**
+
+- **Orientation is still an assumption, not a measurement.** `synthesizeNailRegion` implements exactly
+  one convention -- cuticle at the bottom edge, tip at the top -- because `NailArt` has no field to
+  declare otherwise. A directional design (a french tip, a gradient, an asymmetric motif) uploaded the
+  other way up will be synthesised upside down. Nothing here infers orientation from the art; it was
+  not asked for and would be a guess dressed up as a feature.
+- **No new fidelity.** Branch B still cannot recover shading, texture or depth the flat art never had.
+  It crops the art to a real nail silhouette and lets the existing curvature/shading pipeline run on
+  it; it does not make flat art photographic, and side-by-side with Branch A's real segmented mask, a
+  Branch B atlas is visibly the lower-fidelity path (which is exactly why the lab page now says so).
+- **Scale and tiling remain unmade decisions.** `synthesizeNailRegion` fills the art's own bounding box;
+  whether a design authored for one nail size should fit, fill or tile a differently-proportioned nail
+  is still nobody's decision, so this still just stretches.
+- **Still unmeasured on a frame loop.** Nothing in this pass touched `paintCurvedHand`'s per-frame cost
+  or `LiveTryOn.tsx`/`renderer2d.ts`, which remain unchanged. The sustained-frame measurement flagged as
+  owed in the addendum above is still owed.
+
+---
+
+## The input-format gap, and a concrete way to close it (original proposal)
 
 ### The gap
 
@@ -443,5 +498,7 @@ knowing which path it took, so the lab page should display which branch produced
   still-photo calls. Nothing here changes the fact that a sustained-frame measurement is still owed
   before this is wired into live AR.
 
-This section is a **design proposal with no implementation behind it**. Nothing above has been built or
-measured.
+This section is kept as originally written, as the proposal it was. **Branch B has since been
+implemented** against it -- see "The input-format gap: Branch B, now implemented" above this section
+for what was actually built, what differs from the proposal below (the exact `width`/orientation
+conventions had to be made concrete), and what is still unmeasured or unsolved.
