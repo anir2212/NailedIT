@@ -31,3 +31,4 @@ prototype-results/
 
 # Downloaded training data
 nails_segmentation-2/
+__pycache__/

@@ -25,6 +25,7 @@ jobs:
           BASE_PATH: /${{ github.event.repository.name }}/
           # Nail model hosted on Modal (modal/nail_finder.py).
           VITE_NAIL_FINDER_URL: https://anirudhnush--nailedit-nail-finder-nailfinder-web.us-east.modal.run
+          VITE_DESIGN_LINK_URL: https://anirudhnush--nailedit-nail-finder-design-link.us-east.modal.run
       # Pages has no server-side routing: unknown paths serve the app so /cart etc. work.
       - run: cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3

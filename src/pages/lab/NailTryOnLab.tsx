@@ -23,6 +23,8 @@ import marbleArt from "@/assets/design-marble.jpg";
 // Lab: wear any photographed nail design on a photo of your own hand. Needs the
 // local model server, so it is not linked from the shop.
 
+/** Pinterest links: the dev server answers locally; the hosted site sets this to the Modal deployment. */
+const DESIGN_LINK_SERVER = ((import.meta.env.VITE_DESIGN_LINK_URL as string | undefined) ?? "").replace(/\/$/, "");
 const SAMPLES = [
   { name: "Daisy", src: daisyArt },
   { name: "Abstract", src: abstractArt },
@@ -132,7 +134,7 @@ const NailTryOnLab = () => {
   const chooseDesign = (src: string) => run("Reading the design…", () => wearPhoto(src));
   const chooseLink = () =>
     run("Getting the design from Pinterest…", async () => {
-      const reply = await fetch(`/design-link?url=${encodeURIComponent(link)}`).catch(() => null);
+      const reply = await fetch(`${DESIGN_LINK_SERVER}/design-link?url=${encodeURIComponent(link)}`).catch(() => null);
       if (!reply) throw new Error("Could not get that design. Check the connection and try again.");
       if (reply.status === 422 || reply.status === 502) throw new Error(await reply.text());
       const picture = await reply.blob();
@@ -307,8 +309,7 @@ const NailTryOnLab = () => {
               {[...new Set(CHRISTMAS.nails.map((n) => n.art))].map((src) => <img key={src} src={src} alt="" className="h-12 rounded-md" />)}
               {CHRISTMAS.name}
             </button>
-            {/* Pinterest links go through the development server, so the hosted site leaves them out. */}
-            {import.meta.env.DEV && <form className="mb-3 font-body text-sm" onSubmit={(e) => { e.preventDefault(); void chooseLink(); }}>
+            <form className="mb-3 font-body text-sm" onSubmit={(e) => { e.preventDefault(); void chooseLink(); }}>
               <label htmlFor="design-link">Pinterest link</label>
               <div className="flex gap-2 mt-1">
                 {/* Not type="url": sharing from the app puts words around the link. */}
@@ -316,7 +317,7 @@ const NailTryOnLab = () => {
                   className="min-w-0 flex-1 rounded-full border border-border bg-background px-4 py-2 text-base" />
                 <button type="submit" className={pill(false)} disabled={busy !== null || !link.trim()}>Get design</button>
               </div>
-            </form>}
+            </form>
             <div className="flex flex-wrap gap-2">
               {upload("Use my own design photo", "design-file", (src) => void chooseDesign(src))}
               {design && <button type="button" className={pill(false)} onClick={() => setDesign(design.turn())}>Turn design around</button>}
