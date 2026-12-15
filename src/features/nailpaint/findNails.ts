@@ -11,8 +11,11 @@ import type { Vec } from "./geometry";
 import { fitNail, straighten, turnAround, type NailFit, type NailMask } from "./nailSurface";
 import { guessFingers, matchFingers, nameFingers, usableDesigns } from "./nailTryOn";
 
-/** Passed on to the local model server by vite.config.ts. */
-const SERVER = "/nail-finder";
+/**
+ * Where the nail model runs. Locally, vite.config.ts passes "/nail-finder" on to the model server
+ * on this computer; the hosted site sets VITE_NAIL_FINDER_URL to the Modal deployment.
+ */
+const SERVER = (import.meta.env.VITE_NAIL_FINDER_URL as string | undefined)?.replace(/\/$/, "") || "/nail-finder";
 
 export interface FoundNail {
   mask: NailMask;
@@ -62,7 +65,11 @@ export async function findNails(canvas: HTMLCanvasElement): Promise<NailPhoto> {
     reply = await response.json();
     if (!response.ok) throw new Error(reply.error ?? `The model server replied ${response.status}.`);
   } catch (e) {
-    if (e instanceof TypeError) throw new Error("The nail model is offline. Run ./experiments/nail_masks/run_hf_yolo_live.sh and try again.");
+    if (e instanceof TypeError) {
+      throw new Error(SERVER.startsWith("http")
+        ? "The nail finder could not be reached. It may be waking up, so try again in a minute."
+        : "The nail model is offline. Run ./experiments/nail_masks/run_hf_yolo_live.sh and try again.");
+    }
     throw e;
   }
 
