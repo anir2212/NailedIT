@@ -34,7 +34,7 @@ app = modal.App("nailedit-nail-finder", image=image)
 usage = modal.Dict.from_name("nailedit-usage", create_if_missing=True)
 
 
-@app.cls(cpu=4, memory=4096, scaledown_window=60, max_containers=1, timeout=300)
+@app.cls(cpu=4, memory=4096, scaledown_window=15, max_containers=1, timeout=300)
 @modal.concurrent(max_inputs=4)
 class NailFinder:
     @modal.enter()
