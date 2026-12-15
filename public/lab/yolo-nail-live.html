@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YOLO nail masks · live camera test</title>
+<style>
+  body { font: 15px system-ui, sans-serif; max-width: 1100px; margin: 24px auto; padding: 0 18px; color: #17202a; }
+  h1 { margin-bottom: 6px; } p { line-height: 1.45; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0; }
+  button, select { font: inherit; padding: 8px 11px; border: 1px solid #aab; border-radius: 7px; background: white; }
+  button { cursor: pointer; } button:disabled { cursor: default; opacity: .5; }
+  button.primary { color: white; background: #173d85; border-color: #173d85; }
+  label { display: inline-flex; align-items: center; gap: 6px; }
+  canvas { display: block; width: min(100%, 960px); height: auto; background: #e9eef3; border: 1px solid #aab; }
+  #status { min-height: 22px; } .hint { color: #52606d; font-size: 13px; }
+</style>
+<h1>YOLO nail masks · live camera test</h1>
+<p>Live preview of <a href="https://huggingface.co/mnemic/nails_seg_yolov8">mnemic/nails_seg_yolov8</a>. Red shows the pixels the model would paint. Full-frame 1280 uses the laptop's Metal GPU for the detail you preferred.</p>
+<div class="row">
+  <button id="start" class="primary" type="button">Start camera</button>
+  <button id="stop" type="button" disabled>Stop</button>
+  <button id="snapshot" type="button" disabled>Save comparison snapshot</button>
+  <label>Resolution <select id="size"><option value="1280" selected>1280 · most detail</option><option value="960">960 · balanced</option><option value="640">640 · faster</option></select></label>
+  <label>Confidence <select id="confidence"><option value="0.1">0.10</option><option value="0.25" selected>0.25</option><option value="0.5">0.50</option></select></label>
+</div>
+<video id="video" playsinline muted hidden></video>
+<canvas id="preview" width="640" height="360" aria-label="Live camera with red nail masks"></canvas>
+<p id="status" role="status">Checking local model server…</p>
+<p class="hint">Camera frames go only to the YOLO server on this laptop at 127.0.0.1:8766. Snapshot downloads show the exact analyzed frame beside its mask overlay. Hold still to judge edge accuracy; masks can trail fast motion by one inference result.</p>
+<script>
+const endpoint = "http://127.0.0.1:8766";
+const video = document.querySelector("#video");
+const preview = document.querySelector("#preview");
+const display = preview.getContext("2d");
+const capture = document.createElement("canvas");
+const captureContext = capture.getContext("2d");
+const status = document.querySelector("#status");
+const startButton = document.querySelector("#start");
+const stopButton = document.querySelector("#stop");
+const snapshotButton = document.querySelector("#snapshot");
+let running = false;
+let overlay = null;
+let lastAnalyzed = null;
+let lastOverlay = null;
+let generation = 0;
+
+async function checkServer() {
+  try {
+    const response = await fetch(`${endpoint}/health`, { cache: "no-store" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    status.textContent = "Local model ready. Click Start camera.";
+  } catch {
+    status.textContent = "Model server is offline. Run the local YOLO server, then refresh this page.";
+  }
+}
+function draw() {
+  if (!running) return;
+  display.save();
+  display.translate(preview.width, 0);
+  display.scale(-1, 1);
+  display.drawImage(video, 0, 0, preview.width, preview.height);
+  if (overlay) display.drawImage(overlay, 0, 0, preview.width, preview.height);
+  display.restore();
+  requestAnimationFrame(draw);
+}
+function wait(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+function jpegBlob() { return new Promise(resolve => capture.toBlob(resolve, "image/jpeg", .86)); }
+async function inferLoop(myGeneration) {
+  while (running && generation === myGeneration) {
+    try {
+      captureContext.drawImage(video, 0, 0, capture.width, capture.height);
+      const analyzed = document.createElement("canvas");
+      analyzed.width = capture.width; analyzed.height = capture.height;
+      analyzed.getContext("2d").drawImage(capture, 0, 0);
+      const blob = await jpegBlob();
+      if (!blob) throw new Error("Could not encode camera frame");
+      const size = document.querySelector("#size").value;
+      const confidence = document.querySelector("#confidence").value;
+      const started = performance.now();
+      const response = await fetch(`${endpoint}/infer?imgsz=${size}&conf=${confidence}`, {
+        method: "POST", headers: { "Content-Type": "image/jpeg" }, body: blob, cache: "no-store"
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
+      const next = new Image(); next.src = result.overlay; await next.decode();
+      if (!running || generation !== myGeneration) break;
+      overlay = next; lastOverlay = next; lastAnalyzed = analyzed;
+      snapshotButton.disabled = false;
+      status.textContent = `${result.detections} nail masks · ${result.inference_ms} ms model on ${result.device} · ${Math.round(performance.now() - started)} ms round trip · scores ${result.scores.join(", ") || "none"}`;
+      await wait(10);
+    } catch (error) {
+      if (!running || generation !== myGeneration) break;
+      status.textContent = `Model unavailable: ${error.message}. Retrying…`;
+      await wait(1000);
+    }
+  }
+}
+startButton.onclick = async () => {
+  if (running) return;
+  try {
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 360 } } });
+    await video.play();
+    preview.width = capture.width = video.videoWidth;
+    preview.height = capture.height = video.videoHeight;
+    overlay = null;
+    running = true; const myGeneration = ++generation;
+    startButton.disabled = true; stopButton.disabled = false;
+    status.textContent = "Camera ready; waiting for first mask…";
+    draw(); inferLoop(myGeneration);
+  } catch (error) { status.textContent = `Camera error: ${error.message}`; }
+};
+stopButton.onclick = () => {
+  running = false; generation++;
+  video.srcObject?.getTracks().forEach(track => track.stop());
+  video.srcObject = null;
+  overlay = null;
+  startButton.disabled = false; stopButton.disabled = true;
+  status.textContent = "Camera stopped.";
+};
+snapshotButton.onclick = () => {
+  if (!lastAnalyzed || !lastOverlay) return;
+  const width = lastAnalyzed.width, height = lastAnalyzed.height;
+  const sheet = document.createElement("canvas"); sheet.width = width * 2; sheet.height = height + 28;
+  const ctx = sheet.getContext("2d");
+  ctx.fillStyle = "white"; ctx.fillRect(0, 0, sheet.width, sheet.height);
+  ctx.fillStyle = "black"; ctx.font = "15px system-ui";
+  ctx.fillText("Camera frame", 8, 20); ctx.fillText("YOLO nail masks", width + 8, 20);
+  for (const offset of [0, width]) {
+    ctx.save(); ctx.translate(offset + width, 28); ctx.scale(-1, 1);
+    ctx.drawImage(lastAnalyzed, 0, 0);
+    if (offset) ctx.drawImage(lastOverlay, 0, 0, width, height);
+    ctx.restore();
+  }
+  const link = document.createElement("a"); link.download = `yolo-nail-comparison-${Date.now()}.png`;
+  link.href = sheet.toDataURL("image/png"); link.click();
+};
+document.querySelector("#size").onchange = () => { overlay = null; };
+checkServer();
+</script>
+</html>

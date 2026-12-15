@@ -1,14 +1,15 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft, Check, Heart } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { getDesignFamily, DesignVariant } from "@/data/designVariants";
+import { useConfigurator } from "@/store/configurator";
+import { useAccount } from "@/store/account";
 
-interface DesignDetailProps {
-  onSelectDesign: (design: { type: "preset"; name: string; image: string }) => void;
-}
-
-const DesignDetail = ({ onSelectDesign }: DesignDetailProps) => {
+const DesignDetail = () => {
+  const onSelectDesign = useConfigurator((s) => s.setDesign);
+  const saveDesign = useAccount((s) => s.saveDesign);
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const family = getDesignFamily(slug || "");
@@ -32,6 +33,7 @@ const DesignDetail = ({ onSelectDesign }: DesignDetailProps) => {
       type: "preset",
       name: selectedVariant.name,
       image: selectedVariant.image,
+      familySlug: family.slug,
     });
     // Navigate to home with state to scroll to nail selector
     navigate("/", { state: { scrollToNails: true } });
@@ -133,6 +135,21 @@ const DesignDetail = ({ onSelectDesign }: DesignDetailProps) => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 20 }}
             >
+              <button
+                onClick={() => {
+                  saveDesign({
+                    kind: "catalog",
+                    name: selectedVariant.name,
+                    image: selectedVariant.image,
+                    familySlug: family.slug,
+                  });
+                  toast.success("Saved to My Designs.");
+                }}
+                className="inline-flex items-center gap-2 border-2 border-primary/40 font-body font-semibold px-8 py-4 rounded-full text-lg mr-3 mb-3 hover:bg-primary/5 transition-colors"
+              >
+                <Heart className="w-5 h-5 text-primary" />
+                Save
+              </button>
               <button
                 onClick={handleConfirm}
                 className="gradient-coral text-primary-foreground font-body font-semibold px-10 py-4 rounded-full text-lg shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"

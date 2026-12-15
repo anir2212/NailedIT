@@ -22,3 +22,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local prototype output (photos of hands, not for the repo)
+prototype-results/
+
+# Certificate and key for npm run dev:phone
+.phone-cert/
+
+# Downloaded training data
+nails_segmentation-2/

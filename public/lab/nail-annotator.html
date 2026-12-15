@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nail visibility annotator</title>
+<style>
+  body { font: 15px system-ui, sans-serif; margin: 24px auto; padding: 0 18px; max-width: 1180px; color: #17202a; }
+  h1 { margin-bottom: 4px; } p { line-height: 1.45; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; }
+  button, select, input { font: inherit; padding: 7px 10px; }
+  button { cursor: pointer; border: 1px solid #aab; border-radius: 7px; background: white; }
+  button.active { background: #173d85; color: white; }
+  #canvas-wrap { overflow: auto; max-height: 78vh; border: 1px solid #aab; background: #e9eef3; }
+  canvas { height: auto; cursor: crosshair; display: block; touch-action: none; }
+  label { display: inline-flex; align-items: center; gap: 5px; }
+  .hint { color: #52606d; font-size: 13px; }
+  #status { min-height: 20px; }
+</style>
+<h1>Nail visibility annotator</h1>
+<p>Open a raw photo, mask-lab sample JSON, or one of the prepared training-label JSONs. Select a finger and correct the outline around <em>only the visible nail plate</em>. All edits stay on your laptop until you export.</p>
+<div class="row"><label>Open image or JSON <input id="file" type="file" accept="image/*,.json,application/json"></label><button id="export" type="button">Export annotation JSON</button></div>
+<div id="fingers" class="row"></div>
+<div class="row"><label>View <select id="view"><option value="front">Broad/front</option><option value="oblique">Oblique</option><option value="edge">Edge-on</option></select></label><label>Visible plate <select id="visibility"><option value="visible">Visible</option><option value="partial">Partly visible</option><option value="none">None</option><option value="uncertain">Uncertain</option></select></label><label>Zoom <select id="zoom"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select></label><button id="undo" type="button">Undo edit</button><button id="clear" type="button">Clear polygon</button></div>
+<p class="hint">Drag a blue point to move it. Click a blue line to insert a point; click away from the outline to add one. Right-click a point to delete it. Use Undo to reverse an edit. A hidden nail has no polygon. Export includes the raw image, your labels, and the training crop name when present.</p>
+<div id="canvas-wrap"><canvas id="canvas" aria-label="Image for nail annotation"></canvas></div><p id="status" role="status"></p>
+<script>
+const names = ["Thumb", "Index", "Middle", "Ring", "Pinky"];
+const labels = Object.fromEntries(names.map(name => [name, { view: "front", visibility: "uncertain", polygon: [] }]));
+const canvas = document.querySelector("#canvas");
+const ctx = canvas.getContext("2d");
+const status = document.querySelector("#status");
+const view = document.querySelector("#view");
+const visibility = document.querySelector("#visibility");
+const zoom = document.querySelector("#zoom");
+let active = "Thumb";
+let source = "";
+let image = null;
+let baselineMasks = [];
+let metadata = {};
+let history = Object.fromEntries(names.map(name => [name, []]));
+let moving = null;
+
+function copyPoints(points) { return points.map(([x, y]) => [x, y]); }
+function remember() { history[active].push(copyPoints(labels[active].polygon)); }
+function pointAt(event) {
+  const rect = canvas.getBoundingClientRect();
+  return [
+    Math.max(0, Math.min(canvas.width - 1, Math.round((event.clientX - rect.left) * canvas.width / rect.width))),
+    Math.max(0, Math.min(canvas.height - 1, Math.round((event.clientY - rect.top) * canvas.height / rect.height)))
+  ];
+}
+function hitDistance() { return 12 / Number(zoom.value); }
+function nearestPoint(points, x, y) {
+  const limit = hitDistance() ** 2;
+  let best = -1, distance = limit;
+  points.forEach(([px, py], index) => {
+    const next = (x - px) ** 2 + (y - py) ** 2;
+    if (next <= distance) { best = index; distance = next; }
+  });
+  return best;
+}
+function nearestEdge(points, x, y) {
+  if (points.length < 2) return -1;
+  let best = -1, distance = hitDistance() ** 2;
+  const count = points.length >= 3 ? points.length : points.length - 1;
+  for (let index = 0; index < count; index++) {
+    const [ax, ay] = points[index], [bx, by] = points[(index + 1) % points.length];
+    const dx = bx - ax, dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / Math.max(1, dx * dx + dy * dy)));
+    const next = (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2;
+    if (next <= distance) { best = index; distance = next; }
+  }
+  return best;
+}
+
+function draw() {
+  if (!image) return;
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  canvas.style.width = `${canvas.width * Number(zoom.value)}px`;
+  ctx.drawImage(image, 0, 0);
+  for (const name of names) {
+    const points = labels[name].polygon;
+    if (!points.length) continue;
+    ctx.beginPath();
+    ctx.moveTo(points[0][0], points[0][1]);
+    points.slice(1).forEach(([x, y]) => ctx.lineTo(x, y));
+    if (points.length >= 3) ctx.closePath();
+    ctx.fillStyle = name === active ? "#2563eb44" : "#16a34a44";
+    ctx.strokeStyle = name === active ? "#1d4ed8" : "#15803d";
+    ctx.lineWidth = Math.max(2, canvas.width / 320);
+    if (points.length >= 3) ctx.fill();
+    ctx.stroke();
+    for (const [x, y] of points) { ctx.beginPath(); ctx.arc(x, y, Math.max(2, canvas.width / 240), 0, 2 * Math.PI); ctx.fillStyle = ctx.strokeStyle; ctx.fill(); }
+  }
+}
+function select(name) {
+  active = name;
+  view.value = labels[name].view;
+  visibility.value = labels[name].visibility;
+  document.querySelectorAll("#fingers button").forEach(button => button.classList.toggle("active", button.textContent === name));
+  draw();
+}
+for (const name of names) {
+  const button = document.createElement("button");
+  button.type = "button"; button.textContent = name; button.onclick = () => select(name);
+  document.querySelector("#fingers").append(button);
+}
+select(active);
+function loadImage(dataUrl) {
+  const next = new Image();
+  next.onload = () => { image = next; source = dataUrl; zoom.value = next.naturalWidth <= 512 ? "3" : "1"; draw(); status.textContent = `${canvas.width} × ${canvas.height} image ready${metadata.sourceCrop ? ` · ${metadata.sourceCrop}` : ""}`; };
+  next.onerror = () => { status.textContent = "Could not read image"; };
+  next.src = dataUrl;
+}
+document.querySelector("#file").onchange = async event => {
+  const file = event.target.files?.[0]; if (!file) return;
+  if (file.name.toLowerCase().endsWith(".json")) {
+    try {
+      const data = JSON.parse(await file.text());
+      if (typeof data.image !== "string" || !data.image.startsWith("data:image/")) throw new Error("JSON has no raw image");
+      baselineMasks = Array.isArray(data.baselineMasks) ? data.baselineMasks : Array.isArray(data.masks) ? data.masks : [];
+      metadata = Object.fromEntries(["sourceCrop", "targetFinger", "sourceSplit", "dataset"].filter(key => data[key] != null).map(key => [key, data[key]]));
+      history = Object.fromEntries(names.map(name => [name, []]));
+      for (const name of names) labels[name] = { view: data.labels?.[name]?.view ?? "front", visibility: data.labels?.[name]?.visibility ?? "uncertain", polygon: copyPoints(Array.isArray(data.labels?.[name]?.polygon) ? data.labels[name].polygon : []) };
+      select(names.includes(metadata.targetFinger) ? metadata.targetFinger : active); loadImage(data.image);
+    } catch (error) { status.textContent = String(error); }
+  } else {
+    baselineMasks = [];
+    metadata = {};
+    history = Object.fromEntries(names.map(name => [name, []]));
+    for (const name of names) labels[name] = { view: "front", visibility: "uncertain", polygon: [] };
+    select(active);
+    const reader = new FileReader(); reader.onload = () => loadImage(reader.result); reader.readAsDataURL(file);
+  }
+};
+canvas.onpointerdown = event => {
+  if (!image || labels[active].visibility === "none" || event.button !== 0) return;
+  event.preventDefault();
+  const [x, y] = pointAt(event);
+  const points = labels[active].polygon;
+  let index = nearestPoint(points, x, y);
+  remember();
+  if (index < 0) {
+    const edge = nearestEdge(points, x, y);
+    if (edge >= 0) { index = edge + 1; points.splice(index, 0, [x, y]); }
+    else { index = points.length; points.push([x, y]); }
+  }
+  moving = { pointerId: event.pointerId, index };
+  canvas.setPointerCapture(event.pointerId);
+  if (labels[active].visibility === "uncertain") { labels[active].visibility = "visible"; visibility.value = "visible"; }
+  draw();
+};
+canvas.onpointermove = event => {
+  if (!moving || moving.pointerId !== event.pointerId) return;
+  labels[active].polygon[moving.index] = pointAt(event);
+  draw();
+};
+canvas.onpointerup = event => { if (moving?.pointerId === event.pointerId) moving = null; };
+canvas.onpointercancel = () => { moving = null; };
+canvas.oncontextmenu = event => {
+  event.preventDefault();
+  if (!image) return;
+  const [x, y] = pointAt(event);
+  const index = nearestPoint(labels[active].polygon, x, y);
+  if (index >= 0) { remember(); labels[active].polygon.splice(index, 1); draw(); }
+};
+view.onchange = () => { labels[active].view = view.value; };
+visibility.onchange = () => { labels[active].visibility = visibility.value; if (visibility.value === "none") labels[active].polygon = []; draw(); };
+zoom.onchange = draw;
+document.querySelector("#undo").onclick = () => { if (history[active].length) { labels[active].polygon = history[active].pop(); draw(); } };
+document.querySelector("#clear").onclick = () => { remember(); labels[active].polygon = []; draw(); };
+document.querySelector("#export").onclick = () => {
+  if (!image) { status.textContent = "Open an image first"; return; }
+  const invalid = names.filter(name => labels[name].visibility !== "none" && labels[name].visibility !== "uncertain" && labels[name].polygon.length < 3);
+  if (invalid.length) { status.textContent = `Add at least three points for: ${invalid.join(", ")}`; return; }
+  const payload = { version: 2, width: canvas.width, height: canvas.height, image: source, labels, baselineMasks, ...metadata };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(payload)], { type: "application/json" }));
+  const link = document.createElement("a"); link.href = url; link.download = metadata.sourceCrop ? `${metadata.sourceCrop.replace(/\.[^.]+$/, "")}-corrected.json` : `nail-annotation-${Date.now()}.json`; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  status.textContent = "Annotation exported";
+};
+</script>
+</html>

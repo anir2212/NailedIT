@@ -11,17 +11,24 @@ Audience: the two founders and any developer joining the project.
 
 Market, unit-economics and VC analysis live in the separate business research doc, "NailedIT: Market Research, VC Review & Unit Economics". This plan does not repeat those numbers.
 
-## Current state
+## Current state (updated 8 Dec 2026)
 
-NailedIT is a front-end-only prototype (Vite + React + TypeScript + shadcn). Customers design custom press-on nails and pick a size for each finger.
+Milestone 1 website work is built **local-first**: everything works in the browser today with no accounts, and switches to Supabase + Stripe once the keys are added (see [BACKEND_SETUP.md](BACKEND_SETUP.md)).
 
-- **Design catalog:** [designVariants.ts](../src/data/designVariants.ts) holds 14 static design families, with variants, images and a `getDesignFamily(slug)` helper.
-- **Main page:** [Index.tsx](../src/pages/Index.tsx) is a 3-step page. It keeps the nail options (`shape`, `sizes`) in local state and the selected design in props from [App.tsx](../src/App.tsx).
-  1. [DesignStudio.tsx](../src/components/DesignStudio.tsx) picks a design or runs a mocked "AI generate" step that always returns `src/assets/aiNail.jpg`.
-  2. [NailSelector.tsx](../src/components/NailSelector.tsx) picks a shape and a size from 0 to 11 for each of the 5 fingers.
-  3. [OrderSummary.tsx](../src/components/OrderSummary.tsx) shows the order with a UV-kit upsell and a fake checkout.
-- **Design detail:** [DesignDetail.tsx](../src/pages/DesignDetail.tsx) at `/design/:slug` shows one design and can select it for the order.
-- **Not built yet:** there is no backend, no auth, no payments and no pricing. Nothing is saved between visits.
+| WP | Status | Where |
+|---|---|---|
+| W0 clean-up | Done | Bug fixes, pricing in [pricing.ts](../src/data/pricing.ts), PostHog wrapper [analytics.ts](../src/lib/analytics.ts) (no-op until `VITE_POSTHOG_KEY` is set), [vercel.json](../vercel.json) |
+| W1 backend & accounts | Code written, not deployed | Schema + RLS + storage in [supabase/migrations](../supabase/migrations); client in [supabase.ts](../src/lib/supabase.ts); magic-link and Google sign-in on `/account` when configured. Persisted state in [src/store](../src/store) (IndexedDB) |
+| W2 configurator & cart | Done | Design → shape/length/finish → 10-finger sizes → set summary with "arrives by" → bag (`/cart`). Upload with whole / single-crop / per-finger crop ([UploadCropDialog.tsx](../src/components/configurator/UploadCropDialog.tsx)). Fit Guarantee, aftercare and PDPA pages |
+| W3 checkout & orders | Local test orders work; Stripe code written, not deployed | `/cart` places a local test order (no payment) or, when configured, uploads designs to Storage and redirects to Stripe via [create-checkout](../supabase/functions/create-checkout/index.ts) (multi-set orders) and [stripe-webhook](../supabase/functions/stripe-webhook/index.ts) |
+| W4 accounts, My Designs, admin | Done (local data) | `/account`, `/account/designs`, `/account/orders/:id` (timeline, proof approve / request changes, reorder), delete-my-data. `/admin` batch queue, status actions, proof upload, tracking; `/admin/orders/:id/spec` printable spec sheet (browser "Save as PDF") |
+| W5 fit engine & photo try-on | Done, needs real-hand testing | Photo sizer [src/features/sizing](../src/features/sizing) (card homography, +0.5 mm curvature, spare when ≤0.15 mm slack); photo try-on in [src/features/vision](../src/features/vision). AI generation not built (no free option confirmed): "coming soon" label |
+| W6 live AR v1 | Done, needs phone testing | `/try-on` live camera with MediaPipe, One Euro smoothing, finishes, in-app-browser fallback, snapshots to My Designs |
+| W7 polish | Partly done | Route code-splitting, mobile layouts, empty/error states. Still to do: Lighthouse pass, SEO metadata, Playwright test in the repo, device QA |
+
+**Local-first caveats.** Until Supabase is connected, the admin page only sees orders placed in the same browser, uploaded images live only on that device, and "orders" are test orders with no payment. Prices live in two places that must match: `src/data/pricing.ts` and `PRICES_CENTS` in `create-checkout`.
+
+**Needs a real device before launch:** live AR on 3 phones incl. Instagram/TikTok in-app browsers; photo sizer accuracy against calipers; back-of-hand detection.
 
 ## Architecture
 

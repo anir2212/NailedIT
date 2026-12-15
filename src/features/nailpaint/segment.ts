@@ -136,7 +136,7 @@ function ellipseMask(prior: NailPrior, imgW: number, imgH: number): NailRegion["
  * Outline the nail described roughly by `prior`. `src` is an RGB cv.Mat of the
  * whole image (create once with `imageToRgbMat`).
  */
-export function segmentNail(cv: CV, src: CV, prior: NailPrior): NailRegion {
+export function segmentNail(cv: CV, src: CV, prior: NailPrior, iterations = 5): NailRegion {
   const imgW: number = src.cols;
   const imgH: number = src.rows;
   const u = norm(sub(prior.tip, prior.cuticle));
@@ -188,7 +188,7 @@ export function segmentNail(cv: CV, src: CV, prior: NailPrior): NailRegion {
     // Core: "definitely nail".
     cv.ellipse(gc, centre, new cv.Size(Math.max(2, Math.round(L * 0.22)), Math.max(2, Math.round(W * 0.16))), toDeg(u), 0, 360, new cv.Scalar(GC_FGD), -1);
 
-    cv.grabCut(crop, gc, new cv.Rect(0, 0, 1, 1), bgd, fgd, 5, cv.GC_INIT_WITH_MASK);
+    cv.grabCut(crop, gc, new cv.Rect(0, 0, 1, 1), bgd, fgd, iterations, cv.GC_INIT_WITH_MASK);
 
     const bin = new cv.Mat(h, w, cv.CV_8UC1, new cv.Scalar(0));
     tmp.push(bin);

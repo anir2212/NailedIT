@@ -1,0 +1,11 @@
+# Minimal Supabase CLI config. Replace project_id with anything (it only names local docker containers).
+# The real hosted project is linked with: npx supabase link --project-ref <ref>
+project_id = "nailedit"
+
+[functions.create-checkout]
+# We authenticate inside the function (optional login, guests allowed).
+verify_jwt = false
+
+[functions.stripe-webhook]
+# Stripe cannot send a Supabase JWT; the Stripe signature is verified instead.
+verify_jwt = false

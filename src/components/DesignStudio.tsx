@@ -1,75 +1,70 @@
 import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, X, Check, Sparkles } from "lucide-react";
+import { Upload, X, Check, Sparkles, Heart, Crop } from "lucide-react";
 import { toast } from "sonner";
 import { designFamilies } from "@/data/designVariants";
+import { useConfigurator } from "@/store/configurator";
+import { useAccount } from "@/store/account";
+import { fileToDataUrl } from "@/lib/image";
+import UploadCropDialog from "@/components/configurator/UploadCropDialog";
+import type { NailArt } from "@/types/nails";
+import type { DesignChoice } from "@/types/order";
 
-export interface DesignChoice {
-  type: "preset" | "custom";
-  name: string;
-  /** Empty for a text-only custom request (no uploaded image yet). */
-  image: string;
-  /** Free-text notes for the nail artist. */
-  note?: string;
-}
-
-interface DesignStudioProps {
-  onSelect: (design: DesignChoice | null) => void;
-  selected: DesignChoice | null;
-}
+export type { DesignChoice };
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
-const DesignStudio = ({ onSelect, selected }: DesignStudioProps) => {
-  // Restore an existing custom selection when returning to this page.
-  const [customImage, setCustomImage] = useState<string | null>(
-    selected?.type === "custom" && selected.image ? selected.image : null,
-  );
-  const [note, setNote] = useState(selected?.type === "custom" ? selected.note ?? "" : "");
+const DesignStudio = () => {
+  const selected = useConfigurator((s) => s.design);
+  const onSelect = useConfigurator((s) => s.setDesign);
+  const saveDesign = useAccount((s) => s.saveDesign);
+  const custom = selected?.type === "custom" ? selected : null;
+  const customImage = custom?.image || null;
+  const [note, setNote] = useState(custom?.note ?? "");
+  const [cropSource, setCropSource] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
 
-  // Blob URLs are revoked only when replaced or removed (not on unmount),
-  // because the selected design is still shown in the order after navigation.
-  const releaseImage = (url: string | null) => {
-    if (url?.startsWith("blob:")) URL.revokeObjectURL(url);
-  };
-
-  const selectCustom = (image: string | null, noteText: string) => {
+  const selectCustom = (art: NailArt | null, noteText: string) => {
     onSelect({
       type: "custom",
-      name: image ? "Your Custom Design" : "Custom Design Request",
-      image: image ?? "",
+      name: art ? "Your Custom Design" : "Custom Design Request",
+      image: art?.image ?? "",
+      perFinger: art?.perFinger,
       note: noteText.trim() || undefined,
     });
   };
 
-  const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       toast.error("Please upload an image file (PNG or JPG).");
-      e.target.value = "";
       return;
     }
     if (file.size > MAX_UPLOAD_BYTES) {
       toast.error("That image is over 10MB. Please choose a smaller file.");
-      e.target.value = "";
       return;
     }
-    const url = URL.createObjectURL(file);
-    releaseImage(customImage);
-    setCustomImage(url);
-    selectCustom(url, note);
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      setCropSource(dataUrl);
+    } catch {
+      toast.error("We couldn't read that image. Please try a different file.");
+    }
+  };
+
+  const handleCropDone = (art: NailArt) => {
+    setCropSource(null);
+    selectCustom(art, note);
+    toast.success("Design added. Try it on in step 2!");
   };
 
   const clearCustom = () => {
-    releaseImage(customImage);
-    setCustomImage(null);
-    if (fileRef.current) fileRef.current.value = "";
     // Don't leave a removed upload selected in the order.
-    if (selected?.type === "custom") onSelect(null);
+    if (custom) onSelect(null);
   };
 
   const saveNote = () => {
@@ -77,12 +72,24 @@ const DesignStudio = ({ onSelect, selected }: DesignStudioProps) => {
       toast.error("Upload a design or describe what you'd like first.");
       return;
     }
-    selectCustom(customImage, note);
+    selectCustom(customImage ? { image: customImage, perFinger: custom?.perFinger } : null, note);
     toast.success(customImage ? "Notes added to your custom design." : "Custom design request saved.");
   };
 
+  const saveToMyDesigns = () => {
+    if (!custom) return;
+    saveDesign({
+      kind: custom.image ? "upload" : "request",
+      name: custom.name,
+      image: custom.image,
+      perFinger: custom.perFinger,
+      note: custom.note,
+    });
+    toast.success("Saved to My Designs.");
+  };
+
   return (
-    <section id="design-studio" className="py-24">
+    <section id="design-studio" className="py-24 scroll-mt-16">
       <div className="container mx-auto px-6">
         <motion.div
           className="text-center mb-16"
@@ -97,14 +104,14 @@ const DesignStudio = ({ onSelect, selected }: DesignStudioProps) => {
             Choose Your Design
           </h2>
           <p className="text-muted-foreground font-body text-lg max-w-2xl mx-auto">
-            Pick from our curated collection, upload your own masterpiece or use our AI search engine for suggested designs based on your preferences.
+            Pick from our curated collection, or upload your own design and tell our nail artist exactly what you want.
           </p>
         </motion.div>
 
         {/* Preset designs grid */}
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 mb-12">
           {designFamilies.map((family, i) => {
-            const isSelected = selected?.name.startsWith(family.name);
+            const isSelected = selected?.familySlug === family.slug;
             return (
               <motion.button
                 key={family.slug}
@@ -163,12 +170,34 @@ const DesignStudio = ({ onSelect, selected }: DesignStudioProps) => {
               <img src={customImage} alt="Your custom design" className="w-full aspect-square object-cover" />
               <button
                 onClick={clearCustom}
+                aria-label="Remove uploaded design"
                 className="absolute top-3 right-3 w-8 h-8 rounded-full bg-foreground/70 flex items-center justify-center hover:bg-foreground/90 transition-colors"
               >
                 <X className="w-4 h-4 text-background" />
               </button>
-              <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-foreground/60 to-transparent">
+              <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-foreground/70 to-transparent">
                 <p className="font-display font-semibold text-primary-foreground">Your Custom Design</p>
+                {custom?.perFinger && (
+                  <div className="flex gap-1.5 mt-2" aria-label="Per-finger crops">
+                    {Object.entries(custom.perFinger).map(([finger, src]) => (
+                      <img key={finger} src={src} alt={`${finger} crop`} className="w-6 h-9 object-cover rounded" />
+                    ))}
+                  </div>
+                )}
+                <div className="flex gap-2 mt-3">
+                  <button
+                    onClick={() => setCropSource(customImage)}
+                    className="flex items-center gap-1.5 text-xs font-body font-semibold bg-background/90 text-foreground px-3 py-1.5 rounded-full"
+                  >
+                    <Crop className="w-3.5 h-3.5" /> Re-crop
+                  </button>
+                  <button
+                    onClick={saveToMyDesigns}
+                    className="flex items-center gap-1.5 text-xs font-body font-semibold bg-background/90 text-foreground px-3 py-1.5 rounded-full"
+                  >
+                    <Heart className="w-3.5 h-3.5" /> Save to My Designs
+                  </button>
+                </div>
               </div>
             </div>
           ) : (
@@ -189,6 +218,7 @@ const DesignStudio = ({ onSelect, selected }: DesignStudioProps) => {
             className="hidden"
             onChange={handleUpload}
           />
+          <UploadCropDialog source={cropSource} onCancel={() => setCropSource(null)} onDone={handleCropDone} />
           </div>
 
 

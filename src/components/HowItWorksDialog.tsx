@@ -24,7 +24,7 @@ const steps = [
     icon: MousePointerClick,
     title: "Pick Shape & Size",
     description:
-      "Select your preferred nail shape — almond, coffin, stiletto & more — and find your perfect fit from our size chart.",
+      "Pick your shape and length, then size all ten nails from our chart or measure them with a photo and a bank card.",
   },
   {
     icon: CreditCard,
@@ -36,7 +36,7 @@ const steps = [
     icon: Package,
     title: "Delivery to your doorstep",
     description:
-      "Track your delivery in real-time and get your custom nails delivered within a week, ready to wear right out of the box.",
+      "Each set is handmade in our weekly batch. You approve a proof photo before it ships, and it arrives in about two weeks, ready to wear.",
   },
 ];
 
