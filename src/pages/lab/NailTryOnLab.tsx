@@ -8,7 +8,7 @@ import { assignDesigns, designNails, findNails, toWorkingCanvas, turnDesign, typ
 import { readLook, readWhite } from "@/features/nailpaint/handPhoto";
 import { GUIDE, measurePixels } from "@/features/nailpaint/pixelData";
 import { toPhoto } from "@/features/nailpaint/nailSurface";
-import { readForm, unrollDesign, wearDesign, WHITE_PAINT, type DesignTexture, type Finish, type WearMode } from "@/features/nailpaint/nailTryOn";
+import { readForm, unrollDesign, wearDesign, WHITE_PAINT, type DesignTexture, type WearMode } from "@/features/nailpaint/nailTryOn";
 import { fileToDataUrl, loadImage } from "@/lib/image";
 import { saveFile, zip } from "@/lib/zip";
 import type { Finger, NailLength, NailShape } from "@/types/nails";
@@ -40,12 +40,6 @@ const readPhoto = async (src: string) => {
   return findNails(toWorkingCanvas(el, el.naturalWidth, el.naturalHeight));
 };
 
-const LOOKS: { id: Finish; label: string; file: string }[] = [
-  { id: "real", label: "Realistic", file: "realistic" },
-  { id: "natural", label: "New", file: "new" },
-  { id: "crisp", label: "Previous", file: "previous" },
-];
-
 const toPng = (image: ImageData) =>
   new Promise<Blob>((resolve, reject) => {
     const el = document.createElement("canvas");
@@ -74,7 +68,6 @@ const NailTryOnLab = () => {
   const [mode, setMode] = useState<WearMode>("press-on");
   const [shape, setShape] = useState<NailShape | "design">("design");
   const [length, setLength] = useState<NailLength>("medium");
-  const [finish, setFinish] = useState<Finish>("real");
   const [busy, setBusy] = useState<string | null>(null);
   const [live, setLive] = useState(false);
   // Phones and tablets use their own camera app: a web page only gets video
@@ -230,12 +223,12 @@ const NailTryOnLab = () => {
 
   const looks = useMemo(() => (hand ? readLook(hand.image, hand.nails.map((n) => n.fit)) : []), [hand]);
 
-  const wear = useCallback((on: NailPhoto, shine: Finish) => {
+  const wear = useCallback((on: NailPhoto) => {
     const out = new ImageData(new Uint8ClampedArray(on.image.data), on.image.width, on.image.height);
     kept.forEach((i) => {
       const nail = on.nails[i];
       const texture = textures[swaps[i] ?? assigned[i]];
-      if (texture) wearDesign(on.image, out, nail.mask, { ...nail.fit, roll: rolls[i] ?? nail.fit.roll }, texture, { mode, shape, length, shading: 0.8, look: looks[i], finish: shine });
+      if (texture) wearDesign(on.image, out, nail.mask, { ...nail.fit, roll: rolls[i] ?? nail.fit.roll }, texture, { mode, shape, length, shading: 0.8, look: looks[i], finish: "real" });
     });
     return out;
   }, [looks, textures, kept, assigned, swaps, rolls, mode, shape, length]);
@@ -250,11 +243,11 @@ const NailTryOnLab = () => {
     }
     setDrawing(true);
     const timer = setTimeout(() => {
-      setWorn({ hand, image: wear(hand, finish) });
+      setWorn({ hand, image: wear(hand) });
       setDrawing(false);
     }, 60);
     return () => clearTimeout(timer);
-  }, [hand, design, wear, finish]);
+  }, [hand, design, wear]);
 
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
@@ -299,17 +292,17 @@ const NailTryOnLab = () => {
   const savePicture = () =>
     run("Saving the picture…", async () => {
       await painted();
-      if (hand) saveFile(await toPng(showPhoto ? hand.image : wear(hand, finish)), `nail-try-on-${stamp()}.png`);
+      if (hand) saveFile(await toPng(showPhoto ? hand.image : wear(hand)), `nail-try-on-${stamp()}.png`);
     });
   const exportData = () =>
     run("Collecting the pixels…", async () => {
       if (!hand) return;
       await painted();
-      const looked = LOOKS.map(({ id, file }) => ({ name: file, image: wear(hand, id) }));
+      const looked = [{ name: "realistic", image: wear(hand) }];
       const nails = kept.map((i) => ({ name: nailName(i), mask: hand.nails[i].mask, fit: { ...hand.nails[i].fit, roll: rolls[i] ?? hand.nails[i].fit.roll } }));
       const { csv, summary } = measurePixels(hand.image, nails, looked);
       const settings = {
-        saved_at: new Date().toISOString(), width: hand.image.width, height: hand.image.height, worn_as: mode, look_on_screen: LOOKS.find((l) => l.id === finish)?.file,
+        saved_at: new Date().toISOString(), width: hand.image.width, height: hand.image.height, worn_as: mode,
         ...(mode === "press-on" ? { shape, ...(shape === "design" ? {} : { length }) } : {}),
       };
       const light = kept.map((at, i) => ({ at: looks[at], name: nails[i].name })).map(({ at: l, name }) => ({ nail: name, photo_blur_px: l.blur, photo_noise: l.noise?.strength, photo_white: l.white, light_hardness: l.hardness, own_reflection_found: !!l.mirror }));
@@ -471,13 +464,13 @@ const NailTryOnLab = () => {
 
           <section className={card}>
             <h2 className={heading}>How you'd wear it</h2>
-            <div className="flex gap-2 mb-4">
+            <div className="flex gap-2">
               <button type="button" className={`${pill(mode === "press-on")} flex-1`} aria-pressed={mode === "press-on"} onClick={() => setMode("press-on")}>Press-on</button>
               <button type="button" className={`${pill(mode === "painted")} flex-1`} aria-pressed={mode === "painted"} onClick={() => setMode("painted")}>Painted</button>
             </div>
-            {mode === "painted" && <p className="mb-4 font-body text-sm text-muted-foreground">Keeps your own nail length. If your nails are long enough, they are filed to the design's shape.</p>}
+            {mode === "painted" && <p className="mt-4 font-body text-sm text-muted-foreground">Keeps your own nail length. If your nails are long enough, they are filed to the design's shape.</p>}
             {mode === "press-on" && (
-              <div className="flex gap-3 mb-4">
+              <div className="flex gap-3 mt-4">
                 <label className="flex-1 font-body text-sm">Shape
                   <select value={shape} onChange={(e) => setShape(e.target.value as NailShape | "design")} className={field}>
                     <option value="design">Same as design</option>
@@ -491,14 +484,6 @@ const NailTryOnLab = () => {
                 </label>}
               </div>
             )}
-            <div className="font-body text-sm" role="group" aria-label="Look">
-              Look
-              <div className="flex flex-wrap gap-2 mt-1">
-                {LOOKS.map(({ id, label }) => (
-                  <button key={id} type="button" className={pill(finish === id)} aria-pressed={finish === id} onClick={() => setFinish(id)}>{label}</button>
-                ))}
-              </div>
-            </div>
           </section>
         </div>
       </div>

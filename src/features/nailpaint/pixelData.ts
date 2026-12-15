@@ -93,9 +93,7 @@ export function measurePixels(photo: PixelBuffer, nails: MeasuredNail[], looks: 
 export const GUIDE = `What is in this export
 
 photo.png      the hand photo, as the try-on used it
-realistic.png  the design worn, with the "Realistic" look
-new.png        the design worn, with the "New" look
-previous.png   the design worn, with the "Previous" look
+realistic.png  the design worn
 pixels.csv     one row for every pixel on a nail, and every other pixel that changed
 summary.json   the settings used, and measurements for each nail
 
