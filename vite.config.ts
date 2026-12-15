@@ -28,8 +28,9 @@ const designLink: Plugin = {
   },
 };
 
-// https://vitejs.dev/config/
+// BASE_PATH is set by the GitHub Pages workflow (e.g. /NailedIT/); locally it is /.
 export default defineConfig(({ mode }) => ({
+  base: process.env.BASE_PATH ?? "/",
   server: {
     host: "::",
     port: 8080,
