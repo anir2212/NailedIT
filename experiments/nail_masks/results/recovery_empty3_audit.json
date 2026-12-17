@@ -1,0 +1,638 @@
+{
+  "model": "/private/tmp/nailedit-recovery-empty3/mobilenet_nail_multiview.pt",
+  "gate": "/private/tmp/nailedit-recovery-gate-empty3/visibility_gate.pt",
+  "manual_labels": "experiments/nail_masks/recovery_manual_labels_v2.json",
+  "mask_threshold": 0.3,
+  "gate_threshold": 0.1,
+  "validation": {
+    "raw": {
+      "summary": {
+        "positive_count": 5,
+        "empty_count": 3,
+        "positive_mean_iou": 0.2131385268255938,
+        "positive_mean_precision": 0.6730843220037719,
+        "positive_mean_recall": 0.3866999511145014,
+        "positive_mean_boundary_p95_px": 24.36821937561035,
+        "positive_missed_masks": 0,
+        "empty_mean_false_painted_px": 0.0,
+        "empty_max_false_painted_px": 0,
+        "by_angle": {
+          "edge": {
+            "count": 3,
+            "positive_mean_iou": 0.2275922448358118,
+            "empty_mean_false_painted_px": 0.0
+          },
+          "front": {
+            "count": 2,
+            "positive_mean_iou": 0.24900960810062622,
+            "empty_mean_false_painted_px": null
+          },
+          "oblique": {
+            "count": 1,
+            "positive_mean_iou": 0.112488928255093,
+            "empty_mean_false_painted_px": null
+          },
+          "palmar": {
+            "count": 2,
+            "positive_mean_iou": null,
+            "empty_mean_false_painted_px": 0.0
+          }
+        }
+      },
+      "rows": [
+        {
+          "crop": "0136-23-MCU_04-Middle.png",
+          "view": "front",
+          "visibility": "visible",
+          "truth_area": 1896,
+          "predicted_area": 188,
+          "false_painted_pixels": 0,
+          "boundary_p95_px": 35.75410079956055,
+          "iou": 0.09915611814345991,
+          "precision": 1.0,
+          "recall": 0.09915611814345991
+        },
+        {
+          "crop": "0136-23-MCU_04-Ring.png",
+          "view": "front",
+          "visibility": "visible",
+          "truth_area": 2065,
+          "predicted_area": 888,
+          "false_painted_pixels": 46,
+          "boundary_p95_px": 18.44721031188965,
+          "iou": 0.3988630980577925,
+          "precision": 0.9481981981981982,
+          "recall": 0.40774818401937046
+        },
+        {
+          "crop": "0136-23-MCU_02-Index.png",
+          "view": "oblique",
+          "visibility": "partial",
+          "truth_area": 1113,
+          "predicted_area": 143,
+          "false_painted_pixels": 16,
+          "boundary_p95_px": 24.98443603515625,
+          "iou": 0.112488928255093,
+          "precision": 0.8881118881118881,
+          "recall": 0.11410601976639713
+        },
+        {
+          "crop": "0136-23-MCU_04-Thumb.png",
+          "view": "palmar",
+          "visibility": "none",
+          "truth_area": 0,
+          "predicted_area": 0,
+          "false_painted_pixels": 0,
+          "boundary_p95_px": null,
+          "iou": null,
+          "precision": null,
+          "recall": null
+        },
+        {
+          "crop": "0136-23-MCU_05-Thumb.png",
+          "view": "edge",
+          "visibility": "none",
+          "truth_area": 0,
+          "predicted_area": 0,
+          "false_painted_pixels": 0,
+          "boundary_p95_px": null,
+          "iou": null,
+          "precision": null,
+          "recall": null
+        },
+        {
+          "crop": "0136-23-MCU_06-Thumb.png",
+          "view": "palmar",
+          "visibility": "none",
+          "truth_area": 0,
+          "predicted_area": 0,
+          "false_painted_pixels": 0,
+          "boundary_p95_px": null,
+          "iou": null,
+          "precision": null,
+          "recall": null
+        },
+        {
+          "crop": "0136-23-MCU_05-Index.png",
+          "view": "edge",
+          "visibility": "partial",
+          "truth_area": 280,
+          "predicted_area": 509,
+          "false_painted_pixels": 366,
+          "boundary_p95_px": 17.605350494384766,
+          "iou": 0.22136222910216719,
+          "precision": 0.28094302554027506,
+          "recall": 0.5107142857142857
+        },
+        {
+          "crop": "0136-23-MCU_05-Middle.png",
+          "view": "edge",
+          "visibility": "partial",
+          "truth_area": 338,
+          "predicted_area": 1092,
+          "false_painted_pixels": 821,
+          "boundary_p95_px": 25.049999237060547,
+          "iou": 0.23382226056945643,
+          "precision": 0.24816849816849818,
+          "recall": 0.8017751479289941
+        }
+      ]
+    },
+    "gated": {
+      "summary": {
+        "positive_count": 5,
+        "empty_count": 3,
+        "positive_mean_iou": 0.2131385268255938,
+        "positive_mean_precision": 0.6730843220037719,
+        "positive_mean_recall": 0.3866999511145014,
+        "positive_mean_boundary_p95_px": 24.36821937561035,
+        "positive_missed_masks": 0,
+        "empty_mean_false_painted_px": 0.0,
+        "empty_max_false_painted_px": 0,
+        "by_angle": {
+          "edge": {
+            "count": 3,
+            "positive_mean_iou": 0.2275922448358118,
+            "empty_mean_false_painted_px": 0.0
+          },
+          "front": {
+            "count": 2,
+            "positive_mean_iou": 0.24900960810062622,
+            "empty_mean_false_painted_px": null
+          },
+          "oblique": {
+            "count": 1,
+            "positive_mean_iou": 0.112488928255093,
+            "empty_mean_false_painted_px": null
+          },
+          "palmar": {
+            "count": 2,
+            "positive_mean_iou": null,
+            "empty_mean_false_painted_px": 0.0
+          }
+        }
+      },
+      "rows": [
+        {
+          "crop": "0136-23-MCU_04-Middle.png",
+          "view": "front",
+          "visibility": "visible",
+          "truth_area": 1896,
+          "predicted_area": 188,
+          "false_painted_pixels": 0,
+          "boundary_p95_px": 35.75410079956055,
+          "iou": 0.09915611814345991,
+          "precision": 1.0,
+          "recall": 0.09915611814345991
+        },
+        {
+          "crop": "0136-23-MCU_04-Ring.png",
+          "view": "front",
+          "visibility": "visible",
+          "truth_area": 2065,
+          "predicted_area": 888,
+          "false_painted_pixels": 46,
+          "boundary_p95_px": 18.44721031188965,
+          "iou": 0.3988630980577925,
+          "precision": 0.9481981981981982,
+          "recall": 0.40774818401937046
+        },
+        {
+          "crop": "0136-23-MCU_02-Index.png",
+          "view": "oblique",
+          "visibility": "partial",
+          "truth_area": 1113,
+          "predicted_area": 143,
+          "false_painted_pixels": 16,
+          "boundary_p95_px": 24.98443603515625,
+          "iou": 0.112488928255093,
+          "precision": 0.8881118881118881,
+          "recall": 0.11410601976639713
+        },
+        {
+          "crop": "0136-23-MCU_04-Thumb.png",
+          "view": "palmar",
+          "visibility": "none",
+          "truth_area": 0,
+          "predicted_area": 0,
+          "false_painted_pixels": 0,
+          "boundary_p95_px": null,
+          "iou": null,
+          "precision": null,
+          "recall": null
+        },
+        {
+          "crop": "0136-23-MCU_05-Thumb.png",
+          "view": "edge",
+          "visibility": "none",
+          "truth_area": 0,
+          "predicted_area": 0,
+          "false_painted_pixels": 0,
+          "boundary_p95_px": null,
+          "iou": null,
+          "precision": null,
+          "recall": null
+        },
+        {
+          "crop": "0136-23-MCU_06-Thumb.png",
+          "view": "palmar",
+          "visibility": "none",
+          "truth_area": 0,
+          "predicted_area": 0,
+          "false_painted_pixels": 0,
+          "boundary_p95_px": null,
+          "iou": null,
+          "precision": null,
+          "recall": null
+        },
+        {
+          "crop": "0136-23-MCU_05-Index.png",
+          "view": "edge",
+          "visibility": "partial",
+          "truth_area": 280,
+          "predicted_area": 509,
+          "false_painted_pixels": 366,
+          "boundary_p95_px": 17.605350494384766,
+          "iou": 0.22136222910216719,
+          "precision": 0.28094302554027506,
+          "recall": 0.5107142857142857
+        },
+        {
+          "crop": "0136-23-MCU_05-Middle.png",
+          "view": "edge",
+          "visibility": "partial",
+          "truth_area": 338,
+          "predicted_area": 1092,
+          "false_painted_pixels": 821,
+          "boundary_p95_px": 25.049999237060547,
+          "iou": 0.23382226056945643,
+          "precision": 0.24816849816849818,
+          "recall": 0.8017751479289941
+        }
+      ]
+    },
+    "latency_ms": {
+      "median": 193.52197897387668,
+      "p95": 219.52310626511462
+    }
+  },
+  "test": {
+    "raw": {
+      "summary": {
+        "positive_count": 5,
+        "empty_count": 5,
+        "positive_mean_iou": 0.7046046047934886,
+        "positive_mean_precision": 0.8628859550070725,
+        "positive_mean_recall": 0.7977840272368969,
+        "positive_mean_boundary_p95_px": 6.466788291931152,
+        "positive_missed_masks": 0,
+        "empty_mean_false_painted_px": 79.2,
+        "empty_max_false_painted_px": 396,
+        "by_angle": {
+          "edge": {
+            "count": 1,
+            "positive_mean_iou": 0.6220302375809935,
+            "empty_mean_false_painted_px": null
+          },
+          "front": {
+            "count": 2,
+            "positive_mean_iou": 0.6946461169022144,
+            "empty_mean_false_painted_px": null
+          },
+          "oblique": {
+            "count": 2,
+            "positive_mean_iou": 0.75585027629101,
+            "empty_mean_false_painted_px": null
+          },
+          "palmar": {
+            "count": 5,
+            "positive_mean_iou": null,
+            "empty_mean_false_painted_px": 79.2
+          }
+        }
+      },
+      "rows": [
+        {
+          "crop": "0139-26-MCU_02-Thumb.png",
+          "view": "front",
+          "visibility": "visible",
+          "truth_area": 1301,
+          "predicted_area": 1321,
+          "false_painted_pixels": 298,
+          "boundary_p95_px": 10.187591552734375,
+          "iou": 0.6397748592870544,
+          "precision": 0.7744133232399697,
+          "recall": 0.7863182167563413
+        },
+        {
+          "crop": "0139-26-MCU_03-Ring.png",
+          "view": "front",
+          "visibility": "visible",
+          "truth_area": 1700,
+          "predicted_area": 1925,
+          "false_painted_pixels": 372,
+          "boundary_p95_px": 5.958758354187012,
+          "iou": 0.7495173745173745,
+          "precision": 0.8067532467532468,
+          "recall": 0.9135294117647059
+        },
+        {
+          "crop": "0139-26-MCU_06-Pinky.png",
+          "view": "oblique",
+          "visibility": "visible",
+          "truth_area": 1054,
+          "predicted_area": 844,
+          "false_painted_pixels": 8,
+          "boundary_p95_px": 3.596893310546875,
+          "iou": 0.7871939736346516,
+          "precision": 0.990521327014218,
+          "recall": 0.793168880455408
+        },
+        {
+          "crop": "0139-26-MCU_01-Index.png",
+          "view": "palmar",
+          "visibility": "none",
+          "truth_area": 0,
+          "predicted_area": 0,
+          "false_painted_pixels": 0,
+          "boundary_p95_px": null,
+          "iou": null,
+          "precision": null,
+          "recall": null
+        },
+        {
+          "crop": "0139-26-MCU_01-Pinky.png",
+          "view": "palmar",
+          "visibility": "none",
+          "truth_area": 0,
+          "predicted_area": 0,
+          "false_painted_pixels": 0,
+          "boundary_p95_px": null,
+          "iou": null,
+          "precision": null,
+          "recall": null
+        },
+        {
+          "crop": "0139-26-MCU_02-Index.png",
+          "view": "palmar",
+          "visibility": "none",
+          "truth_area": 0,
+          "predicted_area": 0,
+          "false_painted_pixels": 0,
+          "boundary_p95_px": null,
+          "iou": null,
+          "precision": null,
+          "recall": null
+        },
+        {
+          "crop": "0139-26-MCU_03-Index.png",
+          "view": "palmar",
+          "visibility": "none",
+          "truth_area": 0,
+          "predicted_area": 0,
+          "false_painted_pixels": 0,
+          "boundary_p95_px": null,
+          "iou": null,
+          "precision": null,
+          "recall": null
+        },
+        {
+          "crop": "0139-26-MCU_04-Ring.png",
+          "view": "palmar",
+          "visibility": "none",
+          "truth_area": 0,
+          "predicted_area": 396,
+          "false_painted_pixels": 396,
+          "boundary_p95_px": null,
+          "iou": null,
+          "precision": null,
+          "recall": null
+        },
+        {
+          "crop": "0139-26-MCU_05-Pinky.png",
+          "view": "edge",
+          "visibility": "partial",
+          "truth_area": 388,
+          "predicted_area": 363,
+          "false_painted_pixels": 75,
+          "boundary_p95_px": 6.0,
+          "iou": 0.6220302375809935,
+          "precision": 0.7933884297520661,
+          "recall": 0.7422680412371134
+        },
+        {
+          "crop": "0139-26-MCU_05-Index.png",
+          "view": "oblique",
+          "visibility": "visible",
+          "truth_area": 1169,
+          "predicted_area": 928,
+          "false_painted_pixels": 47,
+          "boundary_p95_px": 6.5906982421875,
+          "iou": 0.7245065789473685,
+          "precision": 0.9493534482758621,
+          "recall": 0.7536355859709153
+        }
+      ]
+    },
+    "gated": {
+      "summary": {
+        "positive_count": 5,
+        "empty_count": 5,
+        "positive_mean_iou": 0.7046046047934886,
+        "positive_mean_precision": 0.8628859550070725,
+        "positive_mean_recall": 0.7977840272368969,
+        "positive_mean_boundary_p95_px": 6.466788291931152,
+        "positive_missed_masks": 0,
+        "empty_mean_false_painted_px": 79.2,
+        "empty_max_false_painted_px": 396,
+        "by_angle": {
+          "edge": {
+            "count": 1,
+            "positive_mean_iou": 0.6220302375809935,
+            "empty_mean_false_painted_px": null
+          },
+          "front": {
+            "count": 2,
+            "positive_mean_iou": 0.6946461169022144,
+            "empty_mean_false_painted_px": null
+          },
+          "oblique": {
+            "count": 2,
+            "positive_mean_iou": 0.75585027629101,
+            "empty_mean_false_painted_px": null
+          },
+          "palmar": {
+            "count": 5,
+            "positive_mean_iou": null,
+            "empty_mean_false_painted_px": 79.2
+          }
+        }
+      },
+      "rows": [
+        {
+          "crop": "0139-26-MCU_02-Thumb.png",
+          "view": "front",
+          "visibility": "visible",
+          "truth_area": 1301,
+          "predicted_area": 1321,
+          "false_painted_pixels": 298,
+          "boundary_p95_px": 10.187591552734375,
+          "iou": 0.6397748592870544,
+          "precision": 0.7744133232399697,
+          "recall": 0.7863182167563413
+        },
+        {
+          "crop": "0139-26-MCU_03-Ring.png",
+          "view": "front",
+          "visibility": "visible",
+          "truth_area": 1700,
+          "predicted_area": 1925,
+          "false_painted_pixels": 372,
+          "boundary_p95_px": 5.958758354187012,
+          "iou": 0.7495173745173745,
+          "precision": 0.8067532467532468,
+          "recall": 0.9135294117647059
+        },
+        {
+          "crop": "0139-26-MCU_06-Pinky.png",
+          "view": "oblique",
+          "visibility": "visible",
+          "truth_area": 1054,
+          "predicted_area": 844,
+          "false_painted_pixels": 8,
+          "boundary_p95_px": 3.596893310546875,
+          "iou": 0.7871939736346516,
+          "precision": 0.990521327014218,
+          "recall": 0.793168880455408
+        },
+        {
+          "crop": "0139-26-MCU_01-Index.png",
+          "view": "palmar",
+          "visibility": "none",
+          "truth_area": 0,
+          "predicted_area": 0,
+          "false_painted_pixels": 0,
+          "boundary_p95_px": null,
+          "iou": null,
+          "precision": null,
+          "recall": null
+        },
+        {
+          "crop": "0139-26-MCU_01-Pinky.png",
+          "view": "palmar",
+          "visibility": "none",
+          "truth_area": 0,
+          "predicted_area": 0,
+          "false_painted_pixels": 0,
+          "boundary_p95_px": null,
+          "iou": null,
+          "precision": null,
+          "recall": null
+        },
+        {
+          "crop": "0139-26-MCU_02-Index.png",
+          "view": "palmar",
+          "visibility": "none",
+          "truth_area": 0,
+          "predicted_area": 0,
+          "false_painted_pixels": 0,
+          "boundary_p95_px": null,
+          "iou": null,
+          "precision": null,
+          "recall": null
+        },
+        {
+          "crop": "0139-26-MCU_03-Index.png",
+          "view": "palmar",
+          "visibility": "none",
+          "truth_area": 0,
+          "predicted_area": 0,
+          "false_painted_pixels": 0,
+          "boundary_p95_px": null,
+          "iou": null,
+          "precision": null,
+          "recall": null
+        },
+        {
+          "crop": "0139-26-MCU_04-Ring.png",
+          "view": "palmar",
+          "visibility": "none",
+          "truth_area": 0,
+          "predicted_area": 396,
+          "false_painted_pixels": 396,
+          "boundary_p95_px": null,
+          "iou": null,
+          "precision": null,
+          "recall": null
+        },
+        {
+          "crop": "0139-26-MCU_05-Pinky.png",
+          "view": "edge",
+          "visibility": "partial",
+          "truth_area": 388,
+          "predicted_area": 363,
+          "false_painted_pixels": 75,
+          "boundary_p95_px": 6.0,
+          "iou": 0.6220302375809935,
+          "precision": 0.7933884297520661,
+          "recall": 0.7422680412371134
+        },
+        {
+          "crop": "0139-26-MCU_05-Index.png",
+          "view": "oblique",
+          "visibility": "visible",
+          "truth_area": 1169,
+          "predicted_area": 928,
+          "false_painted_pixels": 47,
+          "boundary_p95_px": 6.5906982421875,
+          "iou": 0.7245065789473685,
+          "precision": 0.9493534482758621,
+          "recall": 0.7536355859709153
+        }
+      ]
+    },
+    "latency_ms": {
+      "median": 185.58616697555408,
+      "p95": 188.74269823136274
+    }
+  },
+  "public_test": {
+    "note": "Original 10-image CC0 test split; annotation-derived crop locations, subject identity unknown.",
+    "raw": {
+      "positive_count": 52,
+      "empty_count": 0,
+      "positive_mean_iou": 0.8357325101008031,
+      "positive_mean_precision": 0.8879956546850115,
+      "positive_mean_recall": 0.9325682320518653,
+      "positive_mean_boundary_p95_px": 4.764098699276264,
+      "positive_missed_masks": 0,
+      "empty_mean_false_painted_px": null,
+      "empty_max_false_painted_px": null,
+      "by_angle": {
+        "unclassified": {
+          "count": 52,
+          "positive_mean_iou": 0.8357325101008031,
+          "empty_mean_false_painted_px": null
+        }
+      }
+    },
+    "gated": {
+      "positive_count": 52,
+      "empty_count": 0,
+      "positive_mean_iou": 0.78489788510562,
+      "positive_mean_precision": 0.8339173783684161,
+      "positive_mean_recall": 0.8784168665817843,
+      "positive_mean_boundary_p95_px": 4.851823631598025,
+      "positive_missed_masks": 3,
+      "empty_mean_false_painted_px": null,
+      "empty_max_false_painted_px": null,
+      "by_angle": {
+        "unclassified": {
+          "count": 52,
+          "positive_mean_iou": 0.78489788510562,
+          "empty_mean_false_painted_px": null
+        }
+      }
+    }
+  }
+}

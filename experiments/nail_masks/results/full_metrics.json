@@ -1,0 +1,256 @@
+{
+  "caveat": "10 held-out files; dataset subjects unknown. Python GrabCut is approximate, and hand geometry mirrors the TypeScript constants. Red=ground truth, green=small U-Net in overlays.",
+  "images": 10,
+  "detected_images": 4,
+  "images_with_predicted_nails": 3,
+  "mean_union_iou": {
+    "ellipse": 0.1476623971202416,
+    "grabcut": 0.14941500548969117,
+    "small_unet": 0.13017106677722395
+  },
+  "mean_union_precision": {
+    "ellipse": 0.1572083577424208,
+    "grabcut": 0.1510859182267669,
+    "small_unet": 0.1389019127962551
+  },
+  "records": [
+    {
+      "name": "d62b0cd8-db67-11e8-9658-0242ac1c0002.jpg",
+      "hands": 0,
+      "facings": [],
+      "predicted_nails": 0,
+      "scores": {
+        "ellipse": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "grabcut": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "small_unet": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        }
+      }
+    },
+    {
+      "name": "ABD5AB5C-E7CA-4420-A983-2161029ECC9E.jpg",
+      "hands": 0,
+      "facings": [],
+      "predicted_nails": 0,
+      "scores": {
+        "ellipse": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "grabcut": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "small_unet": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        }
+      }
+    },
+    {
+      "name": "5CBCC5AC-B638-4DFA-AA7B-2464FADFF2F7.jpg",
+      "hands": 0,
+      "facings": [],
+      "predicted_nails": 0,
+      "scores": {
+        "ellipse": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "grabcut": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "small_unet": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        }
+      }
+    },
+    {
+      "name": "d97db2d2-18ff-456d-8d85-23bfb7109aef.jpg",
+      "hands": 1,
+      "facings": [
+        "back"
+      ],
+      "predicted_nails": 5,
+      "scores": {
+        "ellipse": {
+          "iou": 0.5093547275063461,
+          "precision": 0.5158045065058712,
+          "recall": 0.9760389142445351
+        },
+        "grabcut": {
+          "iou": 0.4345067112341359,
+          "precision": 0.4346542671299078,
+          "recall": 0.999219312995436
+        },
+        "small_unet": {
+          "iou": 0.33146137839396295,
+          "precision": 0.36265635286372616,
+          "recall": 0.7939586836416046
+        }
+      }
+    },
+    {
+      "name": "d633f320-db67-11e8-9658-0242ac1c0002.jpg",
+      "hands": 1,
+      "facings": [
+        "back"
+      ],
+      "predicted_nails": 5,
+      "scores": {
+        "ellipse": {
+          "iou": 0.570694087403599,
+          "precision": 0.6366644606221046,
+          "recall": 0.8463343108504399
+        },
+        "grabcut": {
+          "iou": 0.6906691604322527,
+          "precision": 0.7033118188551476,
+          "recall": 0.974633431085044
+        },
+        "small_unet": {
+          "iou": 0.6269922353902738,
+          "precision": 0.6740252608456891,
+          "recall": 0.8998533724340176
+        }
+      }
+    },
+    {
+      "name": "2c376c66-9823-4874-869e-1e7f5c54ec7b.jpg",
+      "hands": 1,
+      "facings": [
+        "palm"
+      ],
+      "predicted_nails": 0,
+      "scores": {
+        "ellipse": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "grabcut": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "small_unet": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        }
+      }
+    },
+    {
+      "name": "09aefeec-e05f-11e8-87a6-0242ac1c0002.jpg",
+      "hands": 0,
+      "facings": [],
+      "predicted_nails": 0,
+      "scores": {
+        "ellipse": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "grabcut": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "small_unet": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        }
+      }
+    },
+    {
+      "name": "d6072ec6-db67-11e8-9658-0242ac1c0002.jpg",
+      "hands": 0,
+      "facings": [],
+      "predicted_nails": 0,
+      "scores": {
+        "ellipse": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "grabcut": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "small_unet": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        }
+      }
+    },
+    {
+      "name": "4c484f8c-e402-11e8-97db-0242ac1c0002.jpg",
+      "hands": 1,
+      "facings": [
+        "back"
+      ],
+      "predicted_nails": 5,
+      "scores": {
+        "ellipse": {
+          "iou": 0.39657515629247075,
+          "precision": 0.41961461029623237,
+          "recall": 0.8783865141481035
+        },
+        "grabcut": {
+          "iou": 0.36897418323052317,
+          "precision": 0.3728930962826137,
+          "recall": 0.9723058398555088
+        },
+        "small_unet": {
+          "iou": 0.34325705398800266,
+          "precision": 0.3523375142531357,
+          "recall": 0.930162552679109
+        }
+      }
+    },
+    {
+      "name": "869CDA2E-8251-4880-89D6-9409CBC416F3.jpg",
+      "hands": 0,
+      "facings": [],
+      "predicted_nails": 0,
+      "scores": {
+        "ellipse": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "grabcut": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "small_unet": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "note": "Tiny manually traced PALM crop audit; synchronized views are correlated. Descriptive only.",
+  "threshold": 0.3,
+  "cleanup": true,
+  "positive_mean_iou": 0.6228152993110367,
+  "negative_mean_false_paint_pixels": 802.6666666666666,
+  "rows": [
+    {
+      "crop": "0117-20-MCU_06-Middle.png",
+      "view": "oblique",
+      "iou": 0.6197398622800306,
+      "precision": 0.6197398622800306,
+      "recall": 1.0,
+      "predicted_area": 1307,
+      "manual_area": 810
+    },
+    {
+      "crop": "0117-20-MCU_05-Index.png",
+      "view": "partial edge",
+      "iou": 0.6258907363420427,
+      "precision": 0.6897905759162304,
+      "recall": 0.8710743801652893,
+      "predicted_area": 764,
+      "manual_area": 605
+    },
+    {
+      "crop": "0117-20-MCU_03-Index.png",
+      "view": "none",
+      "iou": null,
+      "precision": null,
+      "recall": null,
+      "predicted_area": 658,
+      "manual_area": 0
+    },
+    {
+      "crop": "0117-20-MCU_03-Middle.png",
+      "view": "none",
+      "iou": null,
+      "precision": null,
+      "recall": null,
+      "predicted_area": 1096,
+      "manual_area": 0
+    },
+    {
+      "crop": "0117-20-MCU_03-Ring.png",
+      "view": "none",
+      "iou": null,
+      "precision": null,
+      "recall": null,
+      "predicted_area": 654,
+      "manual_area": 0
+    }
+  ]
+}

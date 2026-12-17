@@ -1,0 +1,45 @@
+{
+  "note": "One private 640x360 laptop frame, kept outside the repository. No human pixel mask for this frame. Visual inspection found side-view thumb skin paint for every candidate; descriptive only.",
+  "runs": {
+    "baseline": {
+      "painted_union_pixels": 675,
+      "thumb_visibility_probability": 0.9983,
+      "thumb_gate_accepted": true,
+      "timing_ms": {
+        "detector": 46.65,
+        "crop_model_mean": 79.59,
+        "processing_total": 769.75
+      }
+    },
+    "standard": {
+      "painted_union_pixels": 682,
+      "thumb_visibility_probability": 0.99066,
+      "thumb_gate_accepted": true,
+      "timing_ms": {
+        "detector": 35.1,
+        "crop_model_mean": 80.29,
+        "processing_total": 520.1
+      }
+    },
+    "empty3": {
+      "painted_union_pixels": 654,
+      "thumb_visibility_probability": 0.9914,
+      "thumb_gate_accepted": true,
+      "timing_ms": {
+        "detector": 33.51,
+        "crop_model_mean": 80.18,
+        "processing_total": 517.8
+      }
+    },
+    "edge": {
+      "painted_union_pixels": 609,
+      "thumb_visibility_probability": 0.99619,
+      "thumb_gate_accepted": true,
+      "timing_ms": {
+        "detector": 33.88,
+        "crop_model_mean": 78.13,
+        "processing_total": 506.63
+      }
+    }
+  }
+}

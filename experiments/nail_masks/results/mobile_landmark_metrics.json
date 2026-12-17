@@ -1,0 +1,259 @@
+{
+  "caveat": "10 held-out files; dataset subjects unknown. Python GrabCut is approximate, and hand geometry mirrors the TypeScript constants. Red=ground truth, green=learned model in overlays.",
+  "architecture": "mobilenet",
+  "threshold": 0.3,
+  "cleanup": true,
+  "images": 10,
+  "detected_images": 4,
+  "images_with_predicted_nails": 3,
+  "mean_union_iou": {
+    "ellipse": 0.1476623971202416,
+    "grabcut": 0.14977706996558876,
+    "learned": 0.21563808864231157
+  },
+  "mean_union_precision": {
+    "ellipse": 0.1572083577424208,
+    "grabcut": 0.15150074063417693,
+    "learned": 0.2207532723009676
+  },
+  "records": [
+    {
+      "name": "d62b0cd8-db67-11e8-9658-0242ac1c0002.jpg",
+      "hands": 0,
+      "facings": [],
+      "predicted_nails": 0,
+      "scores": {
+        "ellipse": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "grabcut": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "learned": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        }
+      }
+    },
+    {
+      "name": "ABD5AB5C-E7CA-4420-A983-2161029ECC9E.jpg",
+      "hands": 0,
+      "facings": [],
+      "predicted_nails": 0,
+      "scores": {
+        "ellipse": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "grabcut": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "learned": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        }
+      }
+    },
+    {
+      "name": "5CBCC5AC-B638-4DFA-AA7B-2464FADFF2F7.jpg",
+      "hands": 0,
+      "facings": [],
+      "predicted_nails": 0,
+      "scores": {
+        "ellipse": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "grabcut": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "learned": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        }
+      }
+    },
+    {
+      "name": "d97db2d2-18ff-456d-8d85-23bfb7109aef.jpg",
+      "hands": 1,
+      "facings": [
+        "back"
+      ],
+      "predicted_nails": 5,
+      "scores": {
+        "ellipse": {
+          "iou": 0.5093547275063461,
+          "precision": 0.5158045065058712,
+          "recall": 0.9760389142445351
+        },
+        "grabcut": {
+          "iou": 0.43426856322589064,
+          "precision": 0.43441595739125893,
+          "recall": 0.999219312995436
+        },
+        "learned": {
+          "iou": 0.7036312611616634,
+          "precision": 0.7067566413257026,
+          "recall": 0.9937545039634879
+        }
+      }
+    },
+    {
+      "name": "d633f320-db67-11e8-9658-0242ac1c0002.jpg",
+      "hands": 1,
+      "facings": [
+        "back"
+      ],
+      "predicted_nails": 5,
+      "scores": {
+        "ellipse": {
+          "iou": 0.570694087403599,
+          "precision": 0.6366644606221046,
+          "recall": 0.8463343108504399
+        },
+        "grabcut": {
+          "iou": 0.6899522524392776,
+          "precision": 0.7025684388542437,
+          "recall": 0.974633431085044
+        },
+        "learned": {
+          "iou": 0.8259863770723558,
+          "precision": 0.8699242014076881,
+          "recall": 0.942375366568915
+        }
+      }
+    },
+    {
+      "name": "2c376c66-9823-4874-869e-1e7f5c54ec7b.jpg",
+      "hands": 1,
+      "facings": [
+        "palm"
+      ],
+      "predicted_nails": 0,
+      "scores": {
+        "ellipse": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "grabcut": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "learned": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        }
+      }
+    },
+    {
+      "name": "09aefeec-e05f-11e8-87a6-0242ac1c0002.jpg",
+      "hands": 0,
+      "facings": [],
+      "predicted_nails": 0,
+      "scores": {
+        "ellipse": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "grabcut": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "learned": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        }
+      }
+    },
+    {
+      "name": "d6072ec6-db67-11e8-9658-0242ac1c0002.jpg",
+      "hands": 0,
+      "facings": [],
+      "predicted_nails": 0,
+      "scores": {
+        "ellipse": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "grabcut": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "learned": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        }
+      }
+    },
+    {
+      "name": "4c484f8c-e402-11e8-97db-0242ac1c0002.jpg",
+      "hands": 1,
+      "facings": [
+        "back"
+      ],
+      "predicted_nails": 5,
+      "scores": {
+        "ellipse": {
+          "iou": 0.39657515629247075,
+          "precision": 0.41961461029623237,
+          "recall": 0.8783865141481035
+        },
+        "grabcut": {
+          "iou": 0.37354988399071926,
+          "precision": 0.3780230100962667,
+          "recall": 0.9692956050571945
+        },
+        "learned": {
+          "iou": 0.6267632481890965,
+          "precision": 0.6308518802762855,
+          "recall": 0.9897652016857315
+        }
+      }
+    },
+    {
+      "name": "869CDA2E-8251-4880-89D6-9409CBC416F3.jpg",
+      "hands": 0,
+      "facings": [],
+      "predicted_nails": 0,
+      "scores": {
+        "ellipse": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "grabcut": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        },
+        "learned": {
+          "iou": 0.0,
+          "precision": 0.0,
+          "recall": 0.0
+        }
+      }
+    }
+  ]
+}

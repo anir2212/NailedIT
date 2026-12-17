@@ -1,0 +1,63 @@
+{
+  "train_subjects": [
+    "0030",
+    "0041",
+    "0055",
+    "0071",
+    "0095",
+    "0120",
+    "0129"
+  ],
+  "heldout_subjects": [
+    "0117"
+  ],
+  "cc0_train_instances": 196,
+  "palm_train_examples": 52,
+  "extra_train_examples": 38,
+  "empty_bce_weight": 1.0,
+  "palm_repeat": 10,
+  "epochs": 8,
+  "training_seconds": 221.6,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.6239390514749389,
+      "cc0_val_iou": 0.8126800863195358
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.5969260115197251,
+      "cc0_val_iou": 0.8055963684611551
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.5781306149906287,
+      "cc0_val_iou": 0.8091138247732033
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.5667852118361596,
+      "cc0_val_iou": 0.8043316911624263
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.5578874687575761,
+      "cc0_val_iou": 0.7959903354024644
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.5473539667755531,
+      "cc0_val_iou": 0.8027962881967131
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.5441460046688271,
+      "cc0_val_iou": 0.8046762999239725
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.5422515734280954,
+      "cc0_val_iou": 0.8043996542298644
+    }
+  ]
+}

@@ -1,0 +1,366 @@
+{
+  "model": "experiments/nail_masks/results/mobilenet_nail_multiview_research.pt",
+  "train_subjects": [
+    "0030",
+    "0041",
+    "0055",
+    "0071",
+    "0095",
+    "0129"
+  ],
+  "validation_subjects": [
+    "0136"
+  ],
+  "test_subjects": [
+    "0139"
+  ],
+  "train_count": 42,
+  "validation_count": 6,
+  "selected_threshold": 0.1,
+  "validation_cost": 0,
+  "seconds": 3.19,
+  "rows": {
+    "train": [
+      {
+        "crop": "0041-38-MCU_01-Thumb.png",
+        "truth_visible": true,
+        "visible_probability": 0.96605,
+        "gate_visible": true
+      },
+      {
+        "crop": "0041-38-MCU_02-Index.png",
+        "truth_visible": true,
+        "visible_probability": 0.94618,
+        "gate_visible": true
+      },
+      {
+        "crop": "0041-38-MCU_03-Index.png",
+        "truth_visible": true,
+        "visible_probability": 0.98834,
+        "gate_visible": true
+      },
+      {
+        "crop": "0055-43-MCU_04-Index.png",
+        "truth_visible": true,
+        "visible_probability": 0.98632,
+        "gate_visible": true
+      },
+      {
+        "crop": "0055-43-MCU_04-Thumb.png",
+        "truth_visible": true,
+        "visible_probability": 0.94167,
+        "gate_visible": true
+      },
+      {
+        "crop": "0055-43-MCU_05-Pinky.png",
+        "truth_visible": true,
+        "visible_probability": 0.97472,
+        "gate_visible": true
+      },
+      {
+        "crop": "0055-43-MCU_04-Ring.png",
+        "truth_visible": true,
+        "visible_probability": 0.9747,
+        "gate_visible": true
+      },
+      {
+        "crop": "0041-38-MCU_01-Middle.png",
+        "truth_visible": true,
+        "visible_probability": 0.9697,
+        "gate_visible": true
+      },
+      {
+        "crop": "0055-43-MCU_05-Ring.png",
+        "truth_visible": true,
+        "visible_probability": 0.94176,
+        "gate_visible": true
+      },
+      {
+        "crop": "0055-43-MCU_06-Ring.png",
+        "truth_visible": true,
+        "visible_probability": 0.99625,
+        "gate_visible": true
+      },
+      {
+        "crop": "0055-43-MCU_06-Pinky.png",
+        "truth_visible": true,
+        "visible_probability": 0.99792,
+        "gate_visible": true
+      },
+      {
+        "crop": "0041-38-MCU_02-Thumb.png",
+        "truth_visible": false,
+        "visible_probability": 0.00838,
+        "gate_visible": false
+      },
+      {
+        "crop": "0055-43-MCU_01-Thumb.png",
+        "truth_visible": false,
+        "visible_probability": 0.00199,
+        "gate_visible": false
+      },
+      {
+        "crop": "0055-43-MCU_01-Index.png",
+        "truth_visible": false,
+        "visible_probability": 0.06439,
+        "gate_visible": false
+      },
+      {
+        "crop": "0095-25-MCU_01-Index.png",
+        "truth_visible": false,
+        "visible_probability": 0.00264,
+        "gate_visible": false
+      },
+      {
+        "crop": "0095-25-MCU_01-Middle.png",
+        "truth_visible": false,
+        "visible_probability": 0.00233,
+        "gate_visible": false
+      },
+      {
+        "crop": "0095-25-MCU_01-Ring.png",
+        "truth_visible": false,
+        "visible_probability": 0.01364,
+        "gate_visible": false
+      },
+      {
+        "crop": "0095-25-MCU_01-Pinky.png",
+        "truth_visible": false,
+        "visible_probability": 0.02253,
+        "gate_visible": false
+      },
+      {
+        "crop": "0095-25-MCU_02-Thumb.png",
+        "truth_visible": false,
+        "visible_probability": 0.00262,
+        "gate_visible": false
+      },
+      {
+        "crop": "0095-25-MCU_06-Middle.png",
+        "truth_visible": true,
+        "visible_probability": 0.97696,
+        "gate_visible": true
+      },
+      {
+        "crop": "0095-25-MCU_06-Ring.png",
+        "truth_visible": true,
+        "visible_probability": 0.96129,
+        "gate_visible": true
+      },
+      {
+        "crop": "0095-25-MCU_05-Thumb.png",
+        "truth_visible": true,
+        "visible_probability": 0.96857,
+        "gate_visible": true
+      },
+      {
+        "crop": "0095-25-MCU_07-Index.png",
+        "truth_visible": false,
+        "visible_probability": 0.04136,
+        "gate_visible": false
+      },
+      {
+        "crop": "0095-25-MCU_07-Middle.png",
+        "truth_visible": false,
+        "visible_probability": 0.01282,
+        "gate_visible": false
+      },
+      {
+        "crop": "0030-17-MCU_01-Index.png",
+        "truth_visible": false,
+        "visible_probability": 0.03174,
+        "gate_visible": false
+      },
+      {
+        "crop": "0030-17-MCU_02-Index.png",
+        "truth_visible": false,
+        "visible_probability": 0.00909,
+        "gate_visible": false
+      },
+      {
+        "crop": "0030-17-MCU_03-Index.png",
+        "truth_visible": false,
+        "visible_probability": 0.0637,
+        "gate_visible": false
+      },
+      {
+        "crop": "0030-17-MCU_02-Thumb.png",
+        "truth_visible": true,
+        "visible_probability": 0.99318,
+        "gate_visible": true
+      },
+      {
+        "crop": "0030-17-MCU_03-Thumb.png",
+        "truth_visible": true,
+        "visible_probability": 0.9658,
+        "gate_visible": true
+      },
+      {
+        "crop": "0129-20-MCU_01-Index.png",
+        "truth_visible": false,
+        "visible_probability": 0.0265,
+        "gate_visible": false
+      },
+      {
+        "crop": "0129-20-MCU_01-Ring.png",
+        "truth_visible": false,
+        "visible_probability": 0.02752,
+        "gate_visible": false
+      },
+      {
+        "crop": "0129-20-MCU_02-Index.png",
+        "truth_visible": false,
+        "visible_probability": 0.0253,
+        "gate_visible": false
+      },
+      {
+        "crop": "0129-20-MCU_02-Middle.png",
+        "truth_visible": false,
+        "visible_probability": 0.00974,
+        "gate_visible": false
+      },
+      {
+        "crop": "0129-20-MCU_02-Ring.png",
+        "truth_visible": false,
+        "visible_probability": 0.02546,
+        "gate_visible": false
+      },
+      {
+        "crop": "0129-20-MCU_03-Index.png",
+        "truth_visible": false,
+        "visible_probability": 0.00711,
+        "gate_visible": false
+      },
+      {
+        "crop": "0129-20-MCU_03-Middle.png",
+        "truth_visible": false,
+        "visible_probability": 0.00206,
+        "gate_visible": false
+      },
+      {
+        "crop": "0129-20-MCU_02-Thumb.png",
+        "truth_visible": true,
+        "visible_probability": 0.97953,
+        "gate_visible": true
+      },
+      {
+        "crop": "0071-37-MCU_02-Thumb.png",
+        "truth_visible": false,
+        "visible_probability": 0.01439,
+        "gate_visible": false
+      },
+      {
+        "crop": "0071-37-MCU_04-Index.png",
+        "truth_visible": false,
+        "visible_probability": 0.04486,
+        "gate_visible": false
+      },
+      {
+        "crop": "0071-37-MCU_04-Thumb.png",
+        "truth_visible": false,
+        "visible_probability": 0.01945,
+        "gate_visible": false
+      },
+      {
+        "crop": "0071-37-MCU_05-Thumb.png",
+        "truth_visible": false,
+        "visible_probability": 0.04049,
+        "gate_visible": false
+      },
+      {
+        "crop": "0071-37-MCU_06-Thumb.png",
+        "truth_visible": false,
+        "visible_probability": 0.0041,
+        "gate_visible": false
+      }
+    ],
+    "validation": [
+      {
+        "crop": "0136-23-MCU_04-Middle.png",
+        "truth_visible": true,
+        "visible_probability": 0.34442,
+        "gate_visible": true
+      },
+      {
+        "crop": "0136-23-MCU_04-Ring.png",
+        "truth_visible": true,
+        "visible_probability": 0.52037,
+        "gate_visible": true
+      },
+      {
+        "crop": "0136-23-MCU_02-Index.png",
+        "truth_visible": true,
+        "visible_probability": 0.65475,
+        "gate_visible": true
+      },
+      {
+        "crop": "0136-23-MCU_04-Thumb.png",
+        "truth_visible": false,
+        "visible_probability": 0.03091,
+        "gate_visible": false
+      },
+      {
+        "crop": "0136-23-MCU_05-Thumb.png",
+        "truth_visible": false,
+        "visible_probability": 0.04032,
+        "gate_visible": false
+      },
+      {
+        "crop": "0136-23-MCU_06-Thumb.png",
+        "truth_visible": false,
+        "visible_probability": 0.034,
+        "gate_visible": false
+      }
+    ],
+    "test": [
+      {
+        "crop": "0139-26-MCU_02-Thumb.png",
+        "truth_visible": true,
+        "visible_probability": 0.99513,
+        "gate_visible": true
+      },
+      {
+        "crop": "0139-26-MCU_03-Ring.png",
+        "truth_visible": true,
+        "visible_probability": 0.87916,
+        "gate_visible": true
+      },
+      {
+        "crop": "0139-26-MCU_06-Pinky.png",
+        "truth_visible": true,
+        "visible_probability": 0.84428,
+        "gate_visible": true
+      },
+      {
+        "crop": "0139-26-MCU_01-Index.png",
+        "truth_visible": false,
+        "visible_probability": 0.06476,
+        "gate_visible": false
+      },
+      {
+        "crop": "0139-26-MCU_01-Pinky.png",
+        "truth_visible": false,
+        "visible_probability": 0.0124,
+        "gate_visible": false
+      },
+      {
+        "crop": "0139-26-MCU_02-Index.png",
+        "truth_visible": false,
+        "visible_probability": 0.18284,
+        "gate_visible": true
+      },
+      {
+        "crop": "0139-26-MCU_03-Index.png",
+        "truth_visible": false,
+        "visible_probability": 0.01064,
+        "gate_visible": false
+      },
+      {
+        "crop": "0139-26-MCU_04-Ring.png",
+        "truth_visible": false,
+        "visible_probability": 0.63349,
+        "gate_visible": true
+      }
+    ]
+  }
+}

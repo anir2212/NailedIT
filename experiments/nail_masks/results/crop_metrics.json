@@ -1,0 +1,190 @@
+{
+  "dataset": "vpapenko/nails-segmentation-dataset (CC0), 52 source images",
+  "caveat": "Test crops and approximate target dimensions come from ground-truth masks; this measures conditional segmentation, not detection/tracking. Images are split by file, not known person identity.",
+  "seed": 20261215,
+  "images": {
+    "train": 34,
+    "val": 8,
+    "test": 10
+  },
+  "instances": {
+    "train": 196,
+    "val": 40,
+    "test": 52
+  },
+  "epochs": 20,
+  "training_seconds": 228.5,
+  "best_validation_iou": 0.6865604661402946,
+  "test_mean_iou": {
+    "ellipse": 0.7473452343805607,
+    "grabcut": 0.7733490237930288,
+    "small_unet": 0.6943482096594777
+  },
+  "test_median_iou": {
+    "ellipse": 0.7568694367197397,
+    "grabcut": 0.7678318704497517,
+    "small_unet": 0.7271007281786875
+  },
+  "split": {
+    "train": [
+      "d63890ec-db67-11e8-9658-0242ac1c0002.jpg",
+      "4c472e18-e402-11e8-97db-0242ac1c0002.jpg",
+      "4c478f3e-e402-11e8-97db-0242ac1c0002.jpg",
+      "d6303a64-db67-11e8-9658-0242ac1c0002.jpg",
+      "d61a32a0-db67-11e8-9658-0242ac1c0002.jpg",
+      "C03527E3-ADED-423E-9F11-D797EA35E286.jpg",
+      "d639e532-db67-11e8-9658-0242ac1c0002.jpg",
+      "4c48acb6-e402-11e8-97db-0242ac1c0002.jpg",
+      "917FB1CC-E132-497F-A463-46C61A84BB40.jpg",
+      "964c11f9-fbe3-420e-8674-9bb356cb5d3f.jpg",
+      "d60f3ecc-db67-11e8-9658-0242ac1c0002.jpg",
+      "d60a5f06-db67-11e8-9658-0242ac1c0002.jpg",
+      "5fad3947-76d7-4352-9329-4a92f898dd59.jpg",
+      "41d83dbb-7c39-4d91-979e-eec5ff71b265.jpg",
+      "4c49b502-e402-11e8-97db-0242ac1c0002.jpg",
+      "2C29D473-CCB4-458C-926B-99D0042161E6.jpg",
+      "54108996-6DA8-48F9-93DF-7ABB92F64E03.jpg",
+      "d6321726-db67-11e8-9658-0242ac1c0002.jpg",
+      "3493127D-7B19-4E50-94AE-2401BD2A91C8.jpg",
+      "4c4a0dd6-e402-11e8-97db-0242ac1c0002.jpg",
+      "d60153c0-db67-11e8-9658-0242ac1c0002.jpg",
+      "34404E67-4BB8-432E-863E-C1BEF5EB37E0.jpg",
+      "4c490eae-e402-11e8-97db-0242ac1c0002.jpg",
+      "4c46b91a-e402-11e8-97db-0242ac1c0002.jpg",
+      "d6358550-db67-11e8-9658-0242ac1c0002.jpg",
+      "cc25f453-04ca-4c24-92bc-f26c5a94e78c.jpg",
+      "7e9f5818-4425-4d8a-808a-4673d96fa250.jpg",
+      "d61d6de4-db67-11e8-9658-0242ac1c0002.jpg",
+      "bf93c2e2-7b5f-4108-ae85-4ef68564d418.jpg",
+      "b25b81b1-d562-4891-ae4f-83a82a2b64b5.jpg",
+      "4c4a6402-e402-11e8-97db-0242ac1c0002.jpg",
+      "af5626a5-feb4-4b2a-8c57-152e443ea3dc.jpg",
+      "4252e46c-e40f-4543-91ab-031917d46c5c.jpg",
+      "865a1e90-7ad2-4ceb-b2a1-50b07875c5c7.jpg"
+    ],
+    "val": [
+      "a3a73edd-1483-4413-addb-9a7264b5d853.jpg",
+      "9ABD7CB9-7617-4A66-8892-B335FDB0E89F.jpg",
+      "edff1324-0b02-4471-b449-14cea27f0094.jpg",
+      "4c47ee66-e402-11e8-97db-0242ac1c0002.jpg",
+      "feb2c029-b89c-4ce5-b208-db2114516a40.jpg",
+      "da236f3a-8c82-4c64-9a7d-9b950fd8b47e.jpg",
+      "1eecab90-1a92-43a7-b952-0204384e1fae.jpg",
+      "F6F9B3E6-FA7B-4DAC-B08C-1AD19BC43A76.jpg"
+    ],
+    "test": [
+      "d62b0cd8-db67-11e8-9658-0242ac1c0002.jpg",
+      "ABD5AB5C-E7CA-4420-A983-2161029ECC9E.jpg",
+      "5CBCC5AC-B638-4DFA-AA7B-2464FADFF2F7.jpg",
+      "d97db2d2-18ff-456d-8d85-23bfb7109aef.jpg",
+      "d633f320-db67-11e8-9658-0242ac1c0002.jpg",
+      "2c376c66-9823-4874-869e-1e7f5c54ec7b.jpg",
+      "09aefeec-e05f-11e8-87a6-0242ac1c0002.jpg",
+      "d6072ec6-db67-11e8-9658-0242ac1c0002.jpg",
+      "4c484f8c-e402-11e8-97db-0242ac1c0002.jpg",
+      "869CDA2E-8251-4880-89D6-9409CBC416F3.jpg"
+    ]
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 1.3661092909014956,
+      "val_iou": 0.18021211991925717
+    },
+    {
+      "epoch": 2,
+      "train_loss": 1.1916017313392795,
+      "val_iou": 0.47422608206642547
+    },
+    {
+      "epoch": 3,
+      "train_loss": 1.0721723230517641,
+      "val_iou": 0.3468971448210112
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.9936313337209274,
+      "val_iou": 0.5529080875358245
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.9347420152352781,
+      "val_iou": 0.6282914969648428
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.8431746047370288,
+      "val_iou": 0.6009919326815041
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.8014544078281948,
+      "val_iou": 0.5649612629045591
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.7232841715520743,
+      "val_iou": 0.6506033489252817
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.6356306112542445,
+      "val_iou": 0.5977007698609851
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.595577461378915,
+      "val_iou": 0.6399102321454541
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.5607571741756128,
+      "val_iou": 0.6387158375748445
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.5353884940244713,
+      "val_iou": 0.6568495281207566
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.5116764927396968,
+      "val_iou": 0.6682251433276056
+    },
+    {
+      "epoch": 14,
+      "train_loss": 0.4863077341293802,
+      "val_iou": 0.6649517249622595
+    },
+    {
+      "epoch": 15,
+      "train_loss": 0.4796028763664012,
+      "val_iou": 0.6322427060144286
+    },
+    {
+      "epoch": 16,
+      "train_loss": 0.4667755754626527,
+      "val_iou": 0.6697068078694955
+    },
+    {
+      "epoch": 17,
+      "train_loss": 0.446276705484001,
+      "val_iou": 0.6865604661402946
+    },
+    {
+      "epoch": 18,
+      "train_loss": 0.439444329057421,
+      "val_iou": 0.6582621803061184
+    },
+    {
+      "epoch": 19,
+      "train_loss": 0.43617106943714373,
+      "val_iou": 0.6307316742983362
+    },
+    {
+      "epoch": 20,
+      "train_loss": 0.42783755915505545,
+      "val_iou": 0.6825154340730617
+    }
+  ]
+}
