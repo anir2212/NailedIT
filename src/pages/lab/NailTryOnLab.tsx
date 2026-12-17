@@ -359,7 +359,7 @@ const NailTryOnLab = () => {
       : "Add a photo of your hand and a design to start.");
 
   return (
-    <PageShell eyebrow="Prototype" title="Wear a design" intro="Add a photo of your hand and any nail design, and see it on your nails." width="wide">
+    <PageShell eyebrow="Prototype" title="Wear a design" intro="Add a photo of your hand and any nail design, and see it on your nails. Unlike our shop try-on, this prototype sends your photos to our nail finder server, hosted by Modal." width="wide">
       <div className="grid lg:grid-cols-[1fr_340px] gap-6 items-start">
         <section className="lg:sticky lg:top-24">
           <div ref={stage} aria-busy={loading !== null} className="relative overflow-hidden rounded-2xl border border-border bg-muted/40 scroll-mt-24 scroll-mb-4">

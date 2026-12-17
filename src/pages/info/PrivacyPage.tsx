@@ -4,7 +4,7 @@ import PageShell from "@/components/layout/PageShell";
 // Draft PDPA notice. Have it reviewed before launch (see docs/IMPLEMENTATION_PLAN.md).
 
 const PrivacyPage = () => (
-  <PageShell eyebrow="PDPA" title="Privacy notice" intro="Draft – last updated 8 December 2026." width="narrow">
+  <PageShell eyebrow="PDPA" title="Privacy notice" intro="Draft – last updated 18 December 2026." width="narrow">
     <div className="glass-card rounded-3xl p-6 sm:p-8 space-y-6 font-body leading-relaxed">
       <section className="space-y-2">
         <h2 className="font-display text-2xl font-bold">What we collect and why</h2>
@@ -19,8 +19,14 @@ const PrivacyPage = () => (
         <h2 className="font-display text-2xl font-bold">Camera and photos</h2>
         <p>
           The try-on and photo sizer process your camera and photos <strong>on your device</strong>. Camera frames and
-          hand photos are never uploaded or stored by us. Only the resulting sizes are saved, and only if you choose to.
+          hand photos used there are never uploaded or stored by us. Only the resulting sizes are saved, and only if you choose to.
           Try-on snapshots are saved on your device when you tap Save.
+        </p>
+        <p>
+          The exception is our "Wear a design" prototype (<Link to="/lab/try-on" className="text-primary underline">/lab/try-on</Link>).
+          Hand photos and design photos you use there, and any Pinterest link you paste, are <strong>sent to our nail
+          finder server</strong>, hosted by Modal. Our code does not save the photos or links, but Modal may keep them
+          for up to 7 days before deleting them.
         </p>
       </section>
       <section className="space-y-2">
