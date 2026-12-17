@@ -10,7 +10,7 @@
 import { extensionRatio } from "@/features/vision/nailGeometry";
 import type { Finger, NailLength, NailShape } from "@/types/nails";
 import { sampleBilinearRGBA, type PixelBuffer } from "./curvedPlacement";
-import { clamp, dot, hash2, luminance, norm, perp, rgbToLab, sub, trimmedMean, type Vec } from "./geometry";
+import { clamp, dot, hash2, labToRgb, luminance, norm, perp, rgbToLab, sub, trimmedMean, type Vec } from "./geometry";
 import { readDesign, steepen, type FlatNail } from "./designReader";
 import { columnToFront, fitArtwork, type SeenRows } from "./fitArtwork";
 import { readLook, surfaceAngles, type NailLook } from "./handPhoto";
@@ -74,14 +74,38 @@ export interface DesignTexture {
   drawn?: boolean;
   /** Brightness white paint had in the design's own photo. */
   white?: number;
+  /** Skin colour of the hand it was photographed on. */
+  skin?: [number, number, number];
+  /** Softness of its photo, as a share of the nail's width. */
+  focus?: number;
   /** Where the rows came from on the photographed nail. Needed to shrink the design without distorting it. */
   seen?: SeenRows;
-  /** The nail faced away from the camera, as thumbs usually do, so its picture sits to one side. */
-  turned?: boolean;
 }
 
 /** White polish against the brightest surfaces of the same photo, measured on 30 real nails. */
 export const WHITE_PAINT = 0.95;
+
+/** The see-through base of a design, as Lab, or null when its paint hides the nail. */
+const sheers = new WeakMap<DesignTexture, number[] | null>();
+function sheerBase(design: DesignTexture): number[] | null {
+  if (!design.skin) return null;
+  const known = sheers.get(design);
+  if (known !== undefined) return known;
+  const skin = rgbToLab(...design.skin);
+  const hue = Math.atan2(skin[2], skin[1]);
+  const strength = Math.hypot(skin[1], skin[2]);
+  const like: number[][] = [];
+  let all = 0;
+  for (let k = 0; k < design.width * design.height; k += 7) {
+    all++;
+    const lab = rgbToLab(design.data[k * 4], design.data[k * 4 + 1], design.data[k * 4 + 2]);
+    const own = Math.hypot(lab[1], lab[2]) / Math.max(1, strength);
+    if (Math.abs(Math.atan2(lab[2], lab[1]) - hue) < 0.4 && own > 0.45 && own < 1.5 && lab[0] > skin[0] - 14 && lab[0] < skin[0] + 24) like.push(lab);
+  }
+  const base = strength > 8 && like.length > all * 0.15 ? [0, 1, 2].map((c) => quantile(like.map((l) => l[c]), 0.5)) : null;
+  sheers.set(design, base);
+  return base;
+}
 
 /** Flat artwork turned to read from the other end of the nail. */
 export function turnTexture(texture: DesignTexture): DesignTexture {
@@ -525,7 +549,18 @@ export function wearDesign(
   // Dim rooms dim the design a little; kept gentle so skin tone does not drive it.
   // The realistic look goes by what white looks like here, so no petal outshines the room.
   const dim = clamp((WHITE_PAINT * (options.look?.white ?? 255)) / (design.white ?? 250), 0.7, 1.05);
+  const look0 = options.look ?? ({} as Partial<NailLook>);
   const exposure = real ? dim * (options.look?.shade ?? 1) : clamp((light.mean / 150) ** 0.3, 0.75, 1.04);
+  // A clear or nude base shows the hand under it: on a lighter hand it is lighter.
+  const sheer = real && look0.skin ? sheerBase(design) : null;
+  const through = [1, 1, 1];
+  const under = sheer ? labToRgb(sheer[0], sheer[1], sheer[2]) : through;
+  if (sheer) {
+    const [mine, theirs] = [rgbToLab(...look0.skin!), rgbToLab(...design.skin!)];
+    // Mostly the lightness: hue also depends on what tint the polish has.
+    const here = labToRgb(clamp(sheer[0] + 0.85 * (mine[0] - theirs[0]), 12, 90), sheer[1] + 0.6 * (mine[1] - theirs[1]), sheer[2] + 0.6 * (mine[2] - theirs[2]));
+    for (let c = 0; c < 3; c++) through[c] = clamp((here[c] + 4) / (under[c] + 4), 0.5, 2.5);
+  }
   const width = box.right - box.left;
   // Polish is far thinner than a press-on, and keeps just clear of the skin.
   const thin = real && !pressOn;
@@ -642,7 +677,17 @@ export function wearDesign(
       const row = rowAt(fit.rows, sample);
       const inset = (row.right - row.left) * 0.12;
       const lit = light.at(toPhoto(fit, clamp(p.x, row.left + inset, row.right - inset), sample * fit.length));
-      const shade = (1 + options.shading * 0.6 * (clamp(lit, 0.65, 1.25) - 1)) * exposure;
+      const evenly = 1 + options.shading * 0.6 * (clamp(lit, 0.65, 1.25) - 1);
+      const shade = [exposure, exposure, exposure];
+      if (sheer) {
+        const here = rgbToLab(px[0], px[1], px[2]);
+        const clear = 1 - smoothstep(10, 24, Math.hypot((here[0] - sheer[0]) * 0.45, here[1] - sheer[1], here[2] - sheer[2]));
+        for (let c = 0; c < 3; c++) {
+          // Paler parts have less room to get lighter, or they would all turn white.
+          const room = through[c] > 1 && px[c] > under[c] ? (under[c] * (255 - px[c])) / (px[c] * Math.max(1, 255 - under[c])) : 1;
+          shade[c] += ((1 + (through[c] - 1) * room) * (look0.shade ?? 1) - exposure) * clear;
+        }
+      }
       // Colour deepens, rather than greys, where the surface curves away.
       const away = 1 - smoothstep(0, width * 0.17, inside) * (0.6 + 0.4 * Math.sqrt(facing(column, fit.roll)));
       const depth = 1 + (lifelike ? 0.12 : 0.55) * away;
@@ -699,7 +744,7 @@ export function wearDesign(
       const turned = 1 + 0.16 * (Math.cos(across) * Math.cos(angles.along - look.along) - 0.85);
       const at = ((y - y1) * W + x - x1) * 4;
       for (let c = 0; c < 3; c++) {
-        const colour = clamp(255 * (clamp(px[c], 0, 255) / 255) ** depth * shade * turned, 0, 255);
+        const colour = clamp(255 * (clamp(px[c], 0, 255) / 255) ** depth * shade[c] * evenly * turned, 0, 255);
         const value = colour + ((glitter?.colour[c] ?? 255) - colour) * fleck;
         const shone = mirror?.colour[c] ?? 250;
         // Light adds up in the world, not in a picture file's numbers.
@@ -710,7 +755,8 @@ export function wearDesign(
 
   const noise = look.noise ?? { strength: look.grain, size: look.blur * 0.7 };
   // Match the photo: its focus, then its grain, whose specks are as soft as the photo.
-  soften(layer, W, H, 4, Math.sqrt(Math.max(0, look.blur ** 2 - 0.5 ** 2)));
+  // The design's own photo was not perfectly sharp either; that softness is already in.
+  soften(layer, W, H, 4, Math.sqrt(Math.max(0, look.blur ** 2 - Math.max(0.5, real ? (design.focus ?? 0) * width * 0.85 : 0) ** 2)));
   const specks = Float32Array.from({ length: W * H }, (_, k) => hash2((k % W) + x1, ((k / W) | 0) + y1) - 0.5);
   soften(specks, W, H, 1, real ? noise.size : Math.min(1.2, look.blur * 0.7));
   if (real) {
@@ -743,16 +789,27 @@ const isSkin = (photo: PixelBuffer, p: Vec): boolean => {
 
 /**
  * Finger direction for nails no detected hand explains. From each nail, skin
- * runs a long way back down the finger and stops soon past the tip. Fingers in
- * one photo are roughly parallel, so nails also vote for each other, and
- * `known` directions from a detected hand count too.
+ * runs a long way back down the finger and stops soon past the tip. Fingers of
+ * one hand are roughly parallel, so nails also vote for each other, and
+ * `known` directions from a detected hand count too. With more nails than one hand
+ * has, those further away or lying along another line count for less.
  */
-export function guessFingers(photo: PixelBuffer, fits: NailFit[], known: Vec[] = []): FingerHint[] {
+export function guessFingers(photo: PixelBuffer, fits: NailFit[], known: { at: Vec; u: Vec }[] = []): FingerHint[] {
   // Thumbs go their own way, so they listen to the fingers less and do not vote.
   const thumb = fits.length === 5 ? findThumb(fits) : -1;
   const STEPS = 48;
   const direction = (i: number): Vec => ({ x: Math.cos((i / STEPS) * Math.PI * 2), y: Math.sin((i / STEPS) * Math.PI * 2) });
   const centers = fits.map((f) => toPhoto(f, (f.left + f.right) / 2, f.length / 2));
+  const axes = fits.map((fit) => {
+    const across = fit.right - fit.left;
+    return { along: fit.length >= across ? fit.u : perp(fit.u), clear: Math.min(1, 2 * (Math.max(fit.length / across, across / fit.length) - 1)) };
+  });
+  /** How much a finger at a place, pointing along `line`, says about nail n, 0 to 1. */
+  const weigh = (n: number, at: Vec, line: Vec, clear: number) => {
+    if (fits.length + known.length <= 5) return 1;
+    const away = Math.hypot(at.x - centers[n].x, at.y - centers[n].y) / (2 * Math.max(fits[n].length, fits[n].right - fits[n].left));
+    return (1 - Math.min(axes[n].clear, clear) * (1 - smoothstep(0.5, 0.87, Math.abs(dot(axes[n].along, line))))) / (1 + away * away);
+  };
   const own = fits.map((fit, n) => {
     const size = Math.sqrt(fit.length * (fit.right - fit.left));
     const brightness = (p: Vec) => {
@@ -781,7 +838,7 @@ export function guessFingers(photo: PixelBuffer, fits: NailFit[], known: Vec[] =
       return run / 72;
     });
     const elongation = Math.max(fit.length / (fit.right - fit.left), (fit.right - fit.left) / fit.length);
-    const longAxis = fit.length >= fit.right - fit.left ? fit.u : perp(fit.u);
+    const longAxis = axes[n].along;
     // Score of "the tip is this way": skin behind, none ahead, along the nail.
     return Array.from({ length: STEPS }, (_, i) => {
       let score = 0;
@@ -795,13 +852,15 @@ export function guessFingers(photo: PixelBuffer, fits: NailFit[], known: Vec[] =
   return fits.map((fit, n) => {
     let best = 0;
     let bestScore = -Infinity;
+    const says = own.map((_, m) => (m === n || m === thumb ? 0 : weigh(n, centers[m], axes[m].along, axes[m].clear)));
+    const knows = known.map((k) => weigh(n, k.at, k.u, 1));
+    const voters = Math.max(1, [...says, ...knows].reduce((sum, v) => sum + v, 0));
+    const votes = n === thumb ? 0.1 : 0.7;
     for (let i = 0; i < STEPS; i++) {
       let others = 0;
-      for (let m = 0; m < own.length; m++) if (m !== n && m !== thumb) others += own[m][i];
-      for (const k of known) others += dot(direction(i), k);
-      const voters = own.length - 1 + known.length;
-      const votes = n === thumb ? 0.1 : 0.7;
-      const score = own[n][i] + (voters ? (votes * others) / voters : 0);
+      for (let m = 0; m < own.length; m++) others += says[m] * own[m][i];
+      known.forEach((k, m) => (others += knows[m] * dot(direction(i), k.u)));
+      const score = own[n][i] + (votes * others) / voters;
       if (score > bestScore) {
         bestScore = score;
         best = i;

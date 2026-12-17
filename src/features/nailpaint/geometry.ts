@@ -38,6 +38,17 @@ export function rgbToLab(r: number, g: number, b: number): [number, number, numb
   return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
 }
 
+/** CIELAB (D65) to sRGB, 0 to 255. */
+export function labToRgb(l: number, a: number, b: number): [number, number, number] {
+  const fy = (l + 16) / 116;
+  const back = (t: number) => (t ** 3 > 0.008856 ? t ** 3 : (t - 16 / 116) / 7.787);
+  const x = back(fy + a / 500) * 0.95047;
+  const y = back(fy);
+  const z = back(fy - b / 200) * 1.08883;
+  const out = (v: number) => clamp(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055), 0, 255);
+  return [out(3.2406 * x - 1.5372 * y - 0.4986 * z), out(-0.9689 * x + 1.8758 * y + 0.0415 * z), out(0.0557 * x - 0.204 * y + 1.057 * z)];
+}
+
 export const luminance = (r: number, g: number, b: number) => 0.299 * r + 0.587 * g + 0.114 * b;
 
 /** Deterministic hash in [0, 1) for procedural glitter. */

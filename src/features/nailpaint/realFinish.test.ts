@@ -87,6 +87,20 @@ describe("realistic look", () => {
     expect(spread(middleAfter(scene(200, 12)))).toBeGreaterThan(4 * spread(middleAfter(scene(200, 0))) + 10);
   });
 
+  it("lets a clear base show the wearer's skin, but not paint", () => {
+    const photo = scene(200, 0);
+    const look = readLook(photo, [fit])[0];
+    const middle = (colour: number[], wearer: [number, number, number]) => {
+      const design = { width: 4, height: 4, data: new Uint8ClampedArray(Array.from({ length: 16 }, () => [...colour, 255]).flat()), aspect: 1.3, skin: [160, 110, 90] as [number, number, number] };
+      const out = { ...photo, data: photo.data.slice() };
+      wearDesign(photo, out, mask, fit, design, { mode: "painted", shape: "design", length: "short", shading: 0, look: { ...look, skin: wearer }, finish: "real" });
+      return out.data[(130 * w + 120) * 4 + 1];
+    };
+    const [light, dark]: [number, number, number][] = [[235, 190, 170], [160, 110, 90]];
+    expect(middle([165, 118, 100], light)).toBeGreaterThan(middle([165, 118, 100], dark) + 25);
+    expect(Math.abs(middle([30, 60, 150], light) - middle([30, 60, 150], dark))).toBeLessThan(2);
+  });
+
   it("leaves everything away from the nail exactly as it was", () => {
     const photo = scene(200, 12);
     const after = middleAfter(photo);

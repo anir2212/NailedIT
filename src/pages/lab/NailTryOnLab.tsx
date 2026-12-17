@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import PageShell from "@/components/layout/PageShell";
 import { shapes } from "@/data/nailOptions";
 import { assignDesigns, designNails, findNails, toWorkingCanvas, turnDesign, type NailPhoto } from "@/features/nailpaint/findNails";
-import { readLook, readWhite } from "@/features/nailpaint/handPhoto";
+import { readFocus, readLook, readSkin, readWhite } from "@/features/nailpaint/handPhoto";
 import { GUIDE, measurePixels } from "@/features/nailpaint/pixelData";
 import { toPhoto } from "@/features/nailpaint/nailSurface";
 import { readForm, unrollDesign, wearDesign, WHITE_PAINT, type DesignTexture, type WearMode } from "@/features/nailpaint/nailTryOn";
@@ -28,11 +28,14 @@ const photoDesign = (photo: NailPhoto): Design => {
   const fits = photo.nails.map((n) => n.fit);
   const form = readForm(fits);
   const white = WHITE_PAINT * readWhite(photo.image, fits);
+  const skin = readSkin(photo.image, fits);
   return {
-    nails: photo.nails.map((n) => ({ finger: n.finger, texture: { ...unrollDesign(photo.image, n.fit), form, white, turned: n.finger === "Thumb" } })),
+    nails: photo.nails.map((n) => ({ finger: n.finger, texture: { ...unrollDesign(photo.image, n.fit), form, white, skin, focus: readFocus(photo.image, n.fit).blur / (n.fit.right - n.fit.left) } })),
     turn: () => photoDesign(turnDesign(photo)),
   };
 };
+/** Press-ons are out of sight while the painted look is being perfected. */
+const SHOW_PRESS_ONS = false;
 const LENGTHS: NailLength[] = ["short", "medium", "long"];
 
 const readPhoto = async (src: string) => {
@@ -65,7 +68,7 @@ const NailTryOnLab = () => {
   const [designSrc, setDesignSrc] = useState<string | null>(null);
   const [link, setLink] = useState("");
   const [hand, setHand] = useState<NailPhoto | null>(null);
-  const [mode, setMode] = useState<WearMode>("press-on");
+  const [mode, setMode] = useState<WearMode>("painted");
   const [shape, setShape] = useState<NailShape | "design">("design");
   const [length, setLength] = useState<NailLength>("medium");
   const [busy, setBusy] = useState<string | null>(null);
@@ -462,7 +465,7 @@ const NailTryOnLab = () => {
             </form>
           </section>
 
-          <section className={card}>
+          {SHOW_PRESS_ONS && <section className={card}>
             <h2 className={heading}>How you'd wear it</h2>
             <div className="flex gap-2">
               <button type="button" className={`${pill(mode === "press-on")} flex-1`} aria-pressed={mode === "press-on"} onClick={() => setMode("press-on")}>Press-on</button>
@@ -484,7 +487,7 @@ const NailTryOnLab = () => {
                 </label>}
               </div>
             )}
-          </section>
+          </section>}
         </div>
       </div>
     </PageShell>

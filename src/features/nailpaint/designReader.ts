@@ -239,8 +239,10 @@ export function readDesign(flat: FlatNail): Reading {
       const room = rgb[main].reduce((sum, v) => sum + 255 - v, 0);
       const veil = rgb[label].reduce((sum, v, i) => sum + v - rgb[main][i], 0) / Math.max(1, room);
       const solid = veil > 0.72 && size > 0.08;
+      // On pale paint, a soft sheen and paler paint look the same, and either may stay.
+      const pale = palette[main][0] > 60 && Math.min(...rgb[label]) < 225;
       const under = patches.reduce((sum, p) => sum + (p.label === main ? p.pixels.length : 0), 0);
-      if (tint !== null && !solid && tint < 10 + 0.09 * Math.hypot(palette[main][1], palette[main][2]) && share > perimeter * 0.55 && (size < 0.24 || (size < 0.36 && share > perimeter * 0.9 && patch.height > patch.width * 1.2)) && (under > pixels.length * 1.5 || share > perimeter * 0.9)) {
+      if (tint !== null && !solid && !pale && tint < 10 + 0.09 * Math.hypot(palette[main][1], palette[main][2]) && share > perimeter * 0.55 && (size < 0.24 || (size < 0.36 && share > perimeter * 0.9 && patch.height > patch.width * 1.2)) && (under > pixels.length * 1.5 || share > perimeter * 0.9)) {
         // White that also appears elsewhere on the nail is paint.
         const others = patches.reduce((sum, p) => sum + (p !== patch && p.label === label ? p.pixels.length : 0), 0);
         const elsewhere = others > pixels.length * 1.2;
@@ -356,7 +358,9 @@ function measureGlitter(lum: Float32Array, channels: Float32Array[], usable: num
 /** Takes reflections and the darkening towards the sides out of the artwork, in place. */
 function removeLight(channels: Float32Array[], lab: Lab[], palette: Lab[], labels: Int8Array, glare: Uint8Array, w: number, h: number) {
   const count = w * h;
-  const soft = boxBlur(boxBlur(Float32Array.from(glare, (g) => g), w, h, 3), w, h, 3).map((v) => Math.min(1, v * 3));
+  const spreadOut = (f: Float32Array) => boxBlur(boxBlur(f, w, h, 3), w, h, 3);
+  const near = spreadOut(Float32Array.from(glare));
+  const soft = near.map((v) => Math.min(1, v * 5));
   const colour = palette.map((_, label) => {
     const own: number[] = [];
     for (let k = 0; k < count; k += 3) if (labels[k] === label && !glare[k]) own.push(k);
@@ -371,13 +375,23 @@ function removeLight(channels: Float32Array[], lab: Lab[], palette: Lab[], label
     const near = channels.map((channel) => blur(Float32Array.from(channel, (v, k) => v * use[k])));
     return (k: number) => near.map((f, c) => (f[k] + 0.02 * colour[label]![c]) / (share[k] + 0.02));
   });
+  const veil = new Float32Array(count);
+  for (let k = 0; k < count; k++) {
+    if (!glare[k]) continue;
+    const under = beside[labels[k]]?.(k);
+    if (!under) continue;
+    const own = luminance(under[0], under[1], under[2]);
+    veil[k] = clamp((luminance(channels[0][k], channels[1][k], channels[2][k]) - own) / Math.max(20, 255 - own), 0, 1);
+  }
+  // A strong reflection hides the paint, and its rim is spoilt by the camera's sharpening as well.
+  const strength = spreadOut(veil).map((v, k) => v / Math.max(0.01, near[k]));
   for (let k = 0; k < count; k++) {
     const under = soft[k] > 0.02 ? beside[labels[k]]?.(k) : null;
     if (!under) continue;
     // Solve pixel = paint + t * (white - paint); where little paint shows through, use the paint beside it.
-    const base = luminance(under[0], under[1], under[2]);
-    const t = clamp((luminance(channels[0][k], channels[1][k], channels[2][k]) - base) / Math.max(20, 255 - base), 0, 0.95);
-    const trust = clamp((0.6 - t) / 0.4, 0, 1);
+    const own = luminance(under[0], under[1], under[2]);
+    const t = clamp((luminance(channels[0][k], channels[1][k], channels[2][k]) - own) / Math.max(20, 255 - own), 0, 0.95);
+    const trust = clamp((0.6 - Math.max(t, strength[k] * 1.3)) / 0.4, 0, 1);
     const amount = soft[k];
     for (let c = 0; c < 3; c++) {
       const solved = clamp((channels[c][k] - 255 * t) / (1 - t), 0, 255);

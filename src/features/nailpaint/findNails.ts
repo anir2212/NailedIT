@@ -7,8 +7,8 @@ import { getHandLandmarker, toDetectedHands, type DetectedHand } from "@/feature
 import { computeNailPlacements, FINGER_JOINTS } from "@/features/vision/nailGeometry";
 import { loadImage } from "@/lib/image";
 import type { Finger } from "@/types/nails";
-import type { Vec } from "./geometry";
-import { fitNail, straighten, turnAround, type NailFit, type NailMask } from "./nailSurface";
+import { dot, norm, perp, sub, type Vec } from "./geometry";
+import { fitNail, straighten, toPhoto, turnAround, type NailFit, type NailMask } from "./nailSurface";
 import { guessFingers, matchFingers, nameFingers, usableDesigns } from "./nailTryOn";
 
 /**
@@ -90,24 +90,38 @@ export async function findNails(canvas: HTMLCanvasElement): Promise<NailPhoto> {
     return { x0, y0, w, h, data: largestPiece(Float32Array.from({ length: w * h }, (_, i) => rgba[i * 4 + 3] / 255), w, h) };
   });
 
-  let matched: ReturnType<typeof matchFingers<HandFinger>> = masks.map(() => null);
+  // More nails than one hand has: both hands need finding, and made-up ones need weeding out.
+  const severalHands = masks.length > 5;
+  const plain = severalHands ? masks.map((mask) => fitNail(mask)) : [];
+  const seen: Matches[] = [];
+  let matched: Matches = masks.map(() => null);
   for await (const hands of handsFromSeveralViews(canvas)) {
-    const attempt = matchFingers(masks, fingersOf(hands, width, height));
-    if (attempt.filter(Boolean).length > matched.filter(Boolean).length) matched = attempt;
-    if (matched.filter(Boolean).length >= Math.min(4, masks.length)) break;
+    const real = severalHands ? hands.filter((hand) => runsAlong(plain, matchFingers(masks, fingersOf([hand], width, height)))) : hands;
+    const attempt = matchFingers(masks, fingersOf(real, width, height));
+    if (count(attempt) > count(matched)) matched = attempt;
+    if (count(matched) >= (severalHands ? masks.length : Math.min(4, masks.length))) break;
+    if (severalHands) seen.push(...real.map((hand) => matchFingers(masks, fingersOf([hand], width, height))));
   }
+  // A hand seen only in another view tells where its fingers point, but is too unsure to name them.
+  const pointing = secondHand(matched, seen);
 
-  const rough = masks.map((mask, i) => fitNail(mask, matched[i]));
-  const lost = rough.flatMap((fit, i) => (fit && !matched[i] ? [i] : []));
-  const known = rough.flatMap((fit, i) => (fit && matched[i] && matched[i]!.finger !== "Thumb" ? [fit.u] : []));
+  const rough = masks.map((mask, i) => {
+    const fit = fitNail(mask, matched[i] ?? pointing[i]);
+    return fit && !matched[i] ? { ...fit, roll: 0 } : fit;
+  });
+  const hinted = (i: number) => matched[i] ?? pointing[i];
+  const lost = rough.flatMap((fit, i) => (fit && !hinted(i) ? [i] : []));
+  const known = rough.flatMap((fit, i) =>
+    fit && hinted(i) && hinted(i)!.finger !== "Thumb" ? [{ at: toPhoto(fit, (fit.left + fit.right) / 2, fit.length / 2), u: fit.u }] : [],
+  );
   const guesses = guessFingers(image, lost.map((i) => rough[i]!), known);
   const nails = masks.flatMap((mask, i): FoundNail[] => {
-    const finger = matched[i];
     if (!rough[i]) return [];
-    if (finger) return [{ mask, fit: rough[i]!, finger: finger.finger, score: reply.nails[i].score }];
+    const score = reply.nails[i].score;
+    if (hinted(i)) return [{ mask, fit: rough[i]!, finger: matched[i]?.finger ?? null, score }];
     const fit = fitNail(mask, guesses[lost.indexOf(i)]);
     // A guessed finger gives the direction only; it says nothing about roll.
-    return fit ? [{ mask, fit: { ...fit, roll: 0 }, finger: null, score: reply.nails[i].score }] : [];
+    return fit ? [{ mask, fit: { ...fit, roll: 0 }, finger: null, score }] : [];
   });
   return { image, nails: nameMissing(dropImpostors(dropRepeats(nails))) };
 }
@@ -159,6 +173,34 @@ interface HandFinger {
   center: Vec;
   joint: Vec;
   tip: Vec;
+}
+
+type Matches = (HandFinger | null)[];
+const count = (list: readonly unknown[]) => list.filter(Boolean).length;
+
+/** False when a detected hand lies across the nails it claims: fingers run along long nails. */
+export function runsAlong(fits: (NailFit | null)[], hand: ({ joint: Vec; tip: Vec } | null)[]): boolean {
+  let [along, across] = [0, 0];
+  hand.forEach((finger, i) => {
+    const fit = fits[i];
+    if (!finger || !fit) return;
+    const [long, wide] = [fit.length, fit.right - fit.left];
+    if (Math.max(long, wide) < 1.3 * Math.min(long, wide)) return;
+    const turn = Math.abs(dot(norm(sub(finger.tip, finger.joint)), long > wide ? fit.u : perp(fit.u)));
+    if (turn > 0.8) along++;
+    else across++;
+  });
+  return across <= along / 2;
+}
+
+/** The hand that explains most of the nails the first one left over: at least three, and hardly any of its own. */
+export function secondHand<T>(matched: (T | null)[], hands: (T | null)[][]): (T | null)[] {
+  let best: (T | null)[] = matched.map(() => null);
+  for (const hand of hands) {
+    const left = hand.map((finger, i) => (matched[i] ? null : finger));
+    if (count(left) >= 3 && count(left) >= 2 * (count(hand) - count(left)) && count(left) > count(best)) best = left;
+  }
+  return best;
 }
 
 const fingersOf = (hands: DetectedHand[], width: number, height: number): HandFinger[] =>

@@ -35,6 +35,8 @@ export interface NailLook {
   noise?: { strength: number; size: number };
   /** Brightness a white surface has in this photo. */
   white?: number;
+  /** Colour of the skin behind the nails, for polish that lets it show through. */
+  skin?: [number, number, number];
   /** Below 1 for a finger in more shadow than the others. */
   shade?: number;
   /** The reflection the wearer's bare nail really shows, when it has a clear one. */
@@ -184,7 +186,7 @@ export function readMirror(photo: PixelBuffer, fit: NailFit, noise = 0): Mirror 
 }
 
 /** Softness and grain of the photo around one nail. */
-function readFocus(photo: PixelBuffer, fit: NailFit): { blur: number; grain: number } {
+export function readFocus(photo: PixelBuffer, fit: NailFit): { blur: number; grain: number } {
   const reach = fit.length * 1.3;
   const c = toPhoto(fit, (fit.left + fit.right) / 2, fit.length * 0.3);
   const steps: number[] = [];
@@ -273,6 +275,19 @@ export function readWhite(photo: PixelBuffer, fits: NailFit[]): number {
   return levels.length ? quantile(levels, 0.995) : 255;
 }
 
+/** The usual colour of the fingers just behind the nails, where there is always skin. */
+export function readSkin(photo: PixelBuffer, fits: NailFit[]): [number, number, number] {
+  const seen: number[][] = [[], [], []];
+  for (const fit of fits)
+    for (const back of [0.16, 0.26, 0.36])
+      for (const across of [0.3, 0.5, 0.7]) {
+        const p = toPhoto(fit, fit.left + across * (fit.right - fit.left), -back * (fit.right - fit.left));
+        const k = (clamp(Math.round(p.y), 0, photo.height - 1) * photo.width + clamp(Math.round(p.x), 0, photo.width - 1)) * 4;
+        for (let c = 0; c < 3; c++) seen[c].push(photo.data[k + c]);
+      }
+  return seen.map((v) => quantile(v, 0.5)) as [number, number, number];
+}
+
 /**
  * How much nail stands past the fingertip: the stretch towards the tip with no
  * skin on either side. Says none when unsure, such as against a palm.
@@ -330,6 +345,7 @@ export function readLook(photo: PixelBuffer, fits: NailFit[]): NailLook[] {
   const usual = quantile(beside, 0.5);
   // Some photos hold nothing white. No skin reflects much over half the light, so white is at least this bright.
   const white = Math.max(readWhite(photo, fits), Math.min(255, 255 * ((usual / 255) ** 2.2 / 0.6) ** (1 / 2.2)));
+  const skin = readSkin(photo, fits);
   return fits.map((fit, i) => {
     const noise = readNoise(photo, fit);
     const expected = toNail(fit, light);
@@ -347,6 +363,7 @@ export function readLook(photo: PixelBuffer, fits: NailFit[]): NailLook[] {
       mirror: readMirror(photo, fit, noise.strength),
       noise,
       white,
+      skin,
       shade: clamp((beside[i] / Math.max(1, usual)) ** 0.35, 0.8, 1),
       ...readFocus(photo, fit),
     };
