@@ -28,6 +28,57 @@ const quantile = (values: ArrayLike<number>, q: number) => {
   const sorted = Float32Array.from(values).sort();
   return sorted[clamp(Math.floor(sorted.length * q), 0, sorted.length - 1)] ?? 0;
 };
+
+/** Picture values (0 to 255) to amounts of light, and back. Light scales these, not the picture's numbers. */
+const toLight = (v: number) => (v <= 10.31 ? v / 12.92 : 255 * ((v / 255 + 0.055) / 1.055) ** 2.4);
+const fromLight = (v: number) => (v <= 0.798 ? Math.max(0, v) * 12.92 : 255 * (1.055 * (v / 255) ** (1 / 2.4) - 0.055));
+/** Amount of light (CIE Y, 0 to 1) of a lightness L*. */
+const lightOf = (l: number) => (l > 8 ? ((l + 16) / 116) ** 3 : l / 903.3);
+
+/**
+ * Paint shows its own colour where it faces the light; towards the sides it
+ * curves into shade. The light a column gets is judged against this share of
+ * the columns, so the brightest tenth (where a soft sheen may lie) does not set it.
+ */
+const LIT = 0.9;
+
+/**
+ * Light falling on each column, as a multiple of what the same paint gets on
+ * the rest of the nail, smoothed. `paint` gives each pixel's paint, or -1 to
+ * leave it out; `typical` the usual lightness of each paint.
+ *
+ * Light falls alike on every paint, while a paint can also shade from one
+ * colour to another by itself. Where paints disagree, the one that changes
+ * least is believed, so a painted gradient is not taken for shade.
+ */
+function columnLight(lab: Lab[], paint: (k: number) => number, typical: number[], w: number, h: number): Float32Array {
+  const count = w * h;
+  const profile = new Float32Array(w);
+  const ratios: number[][] = typical.map(() => []);
+  for (let x = 0; x < w; x++) {
+    ratios.forEach((list) => (list.length = 0));
+    for (let k = x; k < count; k += w) {
+      const p = paint(k);
+      if (p >= 0 && typical[p] > 12) ratios[p].push(lightOf(lab[k][0]) / lightOf(typical[p]));
+    }
+    const each = ratios.filter((list) => list.length > h * 0.1).map((list) => Math.max(0.05, quantile(list, 0.5)));
+    profile[x] = each.length ? each.reduce((best, v) => (Math.abs(Math.log(v)) < Math.abs(Math.log(best)) ? v : best)) : NaN;
+  }
+  // Columns with too little to go by follow their neighbours.
+  const known = profile.findIndex((v) => !Number.isNaN(v));
+  for (let x = 0; x < w; x++) if (Number.isNaN(profile[x])) profile[x] = x && !Number.isNaN(profile[x - 1]) ? profile[x - 1] : known >= 0 ? profile[known] : 1;
+  // Light changes slowly across the nail; a dip a few columns wide is paint, such as a line along it.
+  const steady = profile.map((_, x) => quantile(profile.slice(Math.max(0, x - 10), x + 11), 0.5));
+  return boxBlur(boxBlur(steady, w, 1, 9), w, 1, 9);
+}
+
+/** `channels` at pixel `k` given `gain` times the light, as far as it goes before a channel runs out, so the hue stays. */
+function brighten(channels: Float32Array[], k: number, gain: number) {
+  const light = channels.map((channel) => toLight(channel[k]));
+  const room = 255 / Math.max(1e-3, ...light);
+  const g = gain > 1 ? Math.min(gain, Math.max(1, room)) : gain;
+  channels.forEach((channel, c) => (channel[k] = fromLight(light[c] * g)));
+}
 const apart = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 /** Spreads values from known pixels to their nearest unknown neighbours. */
@@ -409,8 +460,8 @@ export function readDesign(flat: FlatNail): Reading {
   }
 
   const lit = glare.reduce((sum, v, k) => sum + (v | lanes[k]), 0) / count;
-  if (isPlain(lab, valid, glare, w, h)) return { kind: "plain", texture: rebuildPlain(flat, channels, glare), lit };
-  removeLight(channels, lab, palette, labels, glare, w, h);
+  if (isPlain(lab, valid, glare, w, h)) return { kind: "plain", texture: rebuildPlain(flat, channels, lab, glare), lit };
+  removeLight(channels, lab, change, palette, labels, glare, w, h);
   return { kind: "artwork", texture: crispen(channels, w, h, flat.aspect), lit };
 }
 
@@ -461,7 +512,7 @@ function isPlain(lab: Lab[], valid: Uint8Array, glare: Uint8Array, w: number, h:
 }
 
 /** One flat colour, plus the glitter measured in it. */
-function rebuildPlain(flat: FlatNail, channels: Float32Array[], glare: Uint8Array): DesignTexture {
+function rebuildPlain(flat: FlatNail, channels: Float32Array[], lab: Lab[], glare: Uint8Array): DesignTexture {
   const { width: w, height: h, valid } = flat;
   const count = w * h;
   const lum = Float32Array.from({ length: count }, (_, k) => luminance(channels[0][k], channels[1][k], channels[2][k]));
@@ -472,7 +523,14 @@ function rebuildPlain(flat: FlatNail, channels: Float32Array[], glare: Uint8Arra
   const low = quantile(values, 0.25);
   const high = quantile(values, 0.6);
   const body = usable.filter((k) => lum[k] >= low && lum[k] <= high);
-  const base = channels.map((channel) => quantile(body.map((k) => channel[k]), 0.5));
+  // Those lie all across the nail, so their light is the typical column's. The paint is as it looks where lit.
+  const middle = quantile(body.map((k) => lab[k][0]), 0.5);
+  const use = new Uint8Array(count);
+  for (const k of usable) use[k] = 1;
+  const light = columnLight(lab, (k) => (use[k] ? 0 : -1), [middle], w, h);
+  const colour = channels.map((channel) => Float32Array.of(quantile(body.map((k) => channel[k]), 0.5)));
+  brighten(colour, 0, clamp(quantile(light, LIT) / quantile(light, 0.5), 1, 2));
+  const base = colour.map((c) => c[0]);
   const data = new Uint8ClampedArray(count * 4);
   for (let k = 0; k < count; k++) data.set([base[0], base[1], base[2], 255], k * 4);
   return { width: w, height: h, data, aspect: flat.aspect, glitter: measureGlitter(lum, channels, usable, valid, w, h) };
@@ -502,7 +560,7 @@ function measureGlitter(lum: Float32Array, channels: Float32Array[], usable: num
 }
 
 /** Takes reflections and the darkening towards the sides out of the artwork, in place. */
-function removeLight(channels: Float32Array[], lab: Lab[], palette: Lab[], labels: Int8Array, glare: Uint8Array, w: number, h: number) {
+function removeLight(channels: Float32Array[], lab: Lab[], change: Float32Array, palette: Lab[], labels: Int8Array, glare: Uint8Array, w: number, h: number) {
   const count = w * h;
   const spreadOut = (f: Float32Array) => boxBlur(boxBlur(f, w, h, 3), w, h, 3);
   const near = spreadOut(Float32Array.from(glare));
@@ -545,23 +603,16 @@ function removeLight(channels: Float32Array[], lab: Lab[], palette: Lab[], label
       channels[c][k] += (paint - channels[c][k]) * amount;
     }
   }
-  // The same paint should be equally light in every column.
+  // The same paint should be equally light in every column, and as light as where it faces the light.
   const own = palette.map((_, label) => {
     const light: number[] = [];
     for (let k = 0; k < count; k += 3) if (labels[k] === label) light.push(lab[k][0]);
     return quantile(light, 0.5);
   });
-  const profile = new Float32Array(w);
-  for (let x = 0; x < w; x++) {
-    const ratio: number[] = [];
-    for (let k = x; k < count; k += w) if (!glare[k] && own[labels[k]] > 12) ratio.push(lab[k][0] / own[labels[k]]);
-    profile[x] = ratio.length > h * 0.2 ? quantile(ratio, 0.5) : 1;
-  }
-  const even = boxBlur(boxBlur(profile, w, 1, 9), w, 1, 9);
-  for (let k = 0; k < count; k++) {
-    const gain = clamp(1 / even[k % w], 0.8, 1.35) ** 0.8;
-    for (const channel of channels) channel[k] = Math.min(255, channel[k] * gain);
-  }
+  // Edges are a mix of two paints, so only pixels away from them say how lit their paint is.
+  const even = columnLight(lab, (k) => (glare[k] || change[k] > 6 ? -1 : labels[k]), own, w, h);
+  const lit = quantile(even, LIT);
+  for (let k = 0; k < count; k++) brighten(channels, k, clamp(lit / even[k % w], 0.7, 2.5));
 }
 
 /**

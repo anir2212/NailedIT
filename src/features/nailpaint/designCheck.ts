@@ -33,6 +33,8 @@ export interface PhotoOptions {
   glare?: boolean;
   /** Pixels the mask runs past the nail, as a real one often does. */
   grow?: number;
+  /** Where the light comes from, as a turn around the nail (radians), and how much darker the sides are. */
+  light?: { from: number; falloff: number };
 }
 
 const SIZE = { width: 360, height: 440 };
@@ -59,7 +61,7 @@ export interface DesignPhoto {
 
 /** A photo of `design` worn on one nail. */
 export function paintDesignPhoto(design: TestDesign, options: PhotoOptions = {}): DesignPhoto {
-  const { outline = "squoval", tilt = 0, glare = true, grow = 1 } = options;
+  const { outline = "squoval", tilt = 0, glare = true, grow = 1, light: lamp = { from: -0.15, falloff: 0.34 } } = options;
   const { width, height } = SIZE;
   const u = { x: Math.sin(tilt), y: -Math.cos(tilt) };
   const cuticle = { x: width / 2 - u.x * LENGTH * 0.5, y: height / 2 - u.y * LENGTH * 0.5 };
@@ -84,8 +86,8 @@ export function paintDesignPhoto(design: TestDesign, options: PhotoOptions = {})
       const skin = SKIN.map((v) => v * shadow * (0.94 + 0.06 * (y / height)));
       const column = xToColumn(p.x, truth);
       const paint = design.paint(clamp(column, 0, 1), clamp(s, 0, 1));
-      // Lit from the front and a little from the right; the sides curve into shade.
-      const light = (0.66 + 0.34 * facing(clamp(column, 0, 1), -0.15)) * (0.95 + 0.05 * s);
+      // Lit from the front (by default a little from the right); the sides curve into shade.
+      const light = (1 - lamp.falloff + lamp.falloff * facing(clamp(column, 0, 1), lamp.from)) * (0.95 + 0.05 * s);
       let shine = 0;
       if (glare) {
         const across = Math.abs(column - GLARE.column);
@@ -153,6 +155,8 @@ export interface RegionScore {
   overlap: number;
   /** How far its middle moved, in nail widths: across, along (positive towards the tip). */
   moved: [number, number];
+  /** Furthest any row of it moved sideways from where it was painted, in nail widths: a straight line bending. */
+  bend: number;
 }
 
 export interface Score {
@@ -230,11 +234,24 @@ export function score(view: FrontView, design: TestDesign, outline: Outline = "s
     });
     const centre = (list: number[]) => [meanOf(list.map((k) => (k % w) / w)), meanOf(list.map((k) => -((k / w) | 0) / w))];
     const [a, b] = [centre(painted), centre(read)];
+    // Row by row, where both have a few pixels of it.
+    const across = (list: number[]) => {
+      const rows = new Map<number, number[]>();
+      for (const k of list) rows.set((k / w) | 0, [...(rows.get((k / w) | 0) ?? []), (k % w) / w]);
+      return rows;
+    };
+    const [paintedRows, readRows] = [across(painted), across(read)];
+    let bend = 0;
+    for (const [y, xs] of paintedRows) {
+      const found = readRows.get(y);
+      if (xs.length >= 3 && found && found.length >= 3) bend = Math.max(bend, Math.abs(meanOf(found) - meanOf(xs)));
+    }
     return {
       colour: median(solid),
       area: read.length / Math.max(1, painted.length),
       overlap: plain[r],
       moved: [b[0] - a[0], b[1] - a[1]] as [number, number],
+      bend,
     };
   });
   return result;
@@ -248,7 +265,7 @@ export function roundTrip(design: TestDesign, options: PhotoOptions = {}, aspect
   if (!view) throw new Error("No front view.");
   const seen = texture.seen!;
   const middle = (list: Float32Array) => median(Array.from(list));
-  // How much of the nail the design was read from, as seen from the front; the rest is cut off and the design stretched over it.
+  // How much of the nail the design was read from, as seen from the front; the rest takes the paint nearest to it.
   const kept = {
     length: (seen.aspect * (fit.right - fit.left)) / fit.length,
     width: columnToFront(middle(seen.to)) - columnToFront(middle(seen.from)),
@@ -306,4 +323,34 @@ export const DESIGNS: TestDesign[] = (() => {
       return (x * x + (y - Math.sqrt(Math.abs(x)) * 0.8) ** 2) < 1 ? 1 : 0;
     }),
   ];
+})();
+
+/**
+ * Designs and photos kept apart from DESIGNS: nothing in the reader was tuned
+ * on them, so they show whether a change holds beyond the cases it was made on.
+ * Their photos are lit from other sides, with darker or lighter sides.
+ */
+export const HELD_OUT: { design: TestDesign; options: PhotoOptions }[] = (() => {
+  const flat = (name: string, palette: RGB[], region: (column: number, s: number) => number): TestDesign => ({
+    name, palette, region, paint: (column, s) => palette[region(column, s)],
+  });
+  const front = (column: number) => (Math.sin((column * 2 - 1) * HALF_ARC) / Math.sin(HALF_ARC) + 1) / 2;
+  const designs = [
+    flat("plain teal", [[40, 120, 130]], () => 0),
+    flat("plain nude, close to the skin", [[226, 176, 160]], () => 0),
+    flat("plain lilac", [[190, 160, 220]], () => 0),
+    flat("orange with a wide cream half moon at the cuticle", [[235, 120, 40], [250, 240, 220]], (c, s) =>
+      Math.hypot(front(c) - 0.5, s * FRONT_ASPECT) < 0.4 ? 1 : 0),
+    flat("cream with a thin black diagonal", [[240, 232, 214], [25, 25, 30]], (c, s) =>
+      Math.abs(front(c) - (0.12 + 0.76 * s)) < 0.03 ? 1 : 0),
+    flat("grey with stripes close to both sides", [[150, 150, 160], [250, 220, 60]], (c) =>
+      Math.abs(front(c) - 0.13) < 0.03 || Math.abs(front(c) - 0.87) < 0.03 ? 1 : 0),
+    flat("black with a thin pink line across near the tip", [[20, 20, 24], [240, 120, 170]], (_, s) =>
+      Math.abs(s - 0.88) < 0.025 ? 1 : 0),
+  ];
+  const photos: PhotoOptions[] = [
+    { outline: "squoval", tilt: -0.2, light: { from: 0.3, falloff: 0.45 } },
+    { outline: "almond", tilt: 0.15, light: { from: -0.4, falloff: 0.22 }, grow: 3 },
+  ];
+  return designs.flatMap((design) => photos.map((options) => ({ design, options })));
 })();

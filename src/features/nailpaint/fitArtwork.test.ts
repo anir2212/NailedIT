@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitArtwork } from "./fitArtwork";
+import { columnToFront, fitArtwork } from "./fitArtwork";
 import { HALF_ARC, straighten, fitNail, type NailMask } from "./nailSurface";
 import type { DesignTexture } from "./nailTryOn";
 
@@ -71,6 +71,40 @@ describe("fitArtwork", () => {
     expect(box(view, isRed).width).toBeGreaterThan(0.97);
     expect(box(view, isRed).height).toBeGreaterThan(0.15);
     expect(box(view, isRed).height).toBeLessThan(0.36);
+  });
+
+  it("puts what was read back where it came from, instead of stretching it over the part that was not", () => {
+    // Read from 10% to 90% across and from 10% (cuticle) to 95% (tip) along; the nail is 1.7 widths long.
+    const front = (column: number) => columnToFront(column);
+    const toColumn = (x: number) => (Math.asin((x * 2 - 1) * Math.sin(HALF_ARC)) / HALF_ARC + 1) / 2;
+    const [from, to] = [toColumn(0.1), toColumn(0.9)];
+    const [width, height] = [192, 320];
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let j = 0; j < height; j++)
+      for (let i = 0; i < width; i++) {
+        const x = front(from + ((i + 0.5) / width) * (to - from));
+        const s = 0.95 - ((j + 0.5) / height) * 0.85;
+        // A line along the nail near one side, and a band across it near the cuticle.
+        data.set([...(Math.abs(x - 0.2) < 0.02 || (s > 0.2 && s < 0.3) ? red : white), 255], (j * width + i) * 4);
+      }
+    const rows = (v: number) => new Float32Array(160).fill(v);
+    const view = fitArtwork({
+      width, height, data, aspect: 1.5,
+      seen: { left: rows(from), right: rows(to), from: rows(from), to: rows(to), aspect: 1.7 * 0.85, unread: { cuticle: 0.1, tip: 0.05 } },
+    }, 1.7)!;
+    const redAt = (x: number, s: number) => {
+      const k = (Math.round((1 - s) * (view.height - 1)) * view.width + Math.round(x * (view.width - 1))) * 4;
+      return isRed(view.data[k], view.data[k + 1]);
+    };
+    // The line, half way along: exactly where it was painted.
+    const across = Array.from({ length: view.width }, (_, x) => x).filter((x) => redAt(x / (view.width - 1), 0.6));
+    expect(Math.abs((across[0] + across[across.length - 1]) / 2 / view.width - 0.2)).toBeLessThan(0.015);
+    // The band, at the side away from the line: 0.2 to 0.3 of the way from the cuticle.
+    const along = Array.from({ length: 100 }, (_, i) => i / 100).filter((s) => redAt(0.7, s));
+    expect(along[0]).toBeGreaterThan(0.17);
+    expect(along[0]).toBeLessThan(0.23);
+    expect(along[along.length - 1]).toBeGreaterThan(0.27);
+    expect(along[along.length - 1]).toBeLessThan(0.33);
   });
 
   it("drops a bit of finger caught at the edge but keeps a real dot there", () => {

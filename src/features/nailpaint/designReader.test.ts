@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readDesign, type FlatNail } from "./designReader";
 import { dropRepeats } from "./findNails";
-import { hash2 } from "./geometry";
+import { hash2, rgbToLab } from "./geometry";
 import { readLook, surfaceAngles } from "./handPhoto";
 import { HALF_ARC, toPhoto, columnToX, type NailFit } from "./nailSurface";
 import { wearDesign } from "./nailTryOn";
@@ -20,6 +20,34 @@ describe("readDesign", () => {
     expect(read.kind).toBe("plain");
     expect(read.texture.data[0]).toBeGreaterThan(130);
     expect(read.texture.glitter).toBeUndefined();
+  });
+
+  it("reads one colour as it is where it faces the light, not as the average of its shaded sides", () => {
+    // Light falls off towards the sides as it does on a curved nail: in light, not in the picture's numbers.
+    const toLight = (v: number) => (v / 255) ** 2.2;
+    const red = [190, 25, 45];
+    const read = readDesign(nail((x) => {
+      const light = 0.5 + 0.5 * Math.cos(((x + 0.5) / W - 0.5) * 2.4);
+      return red.map((v) => 255 * (toLight(v) * light) ** (1 / 2.2));
+    }));
+    expect(read.kind).toBe("plain");
+    const [got, want] = [rgbToLab(read.texture.data[0], read.texture.data[1], read.texture.data[2]), rgbToLab(red[0], red[1], red[2])];
+    expect(Math.abs(got[0] - want[0])).toBeLessThan(1.2);
+  });
+
+  it("evens out shade, but leaves a colour that is painted to fade across the nail", () => {
+    const yellow = [250, 215, 30];
+    const read = readDesign(nail((x, y) => (y < 160 ? [40 + x, 30 + x * 0.9, 60 + x * 0.9] : yellow)));
+    expect(read.kind).toBe("artwork");
+    const t = read.texture;
+    const at = (x: number, y: number) => {
+      const k = (y * 2 * t.width + x * 2) * 4;
+      return rgbToLab(t.data[k], t.data[k + 1], t.data[k + 2]);
+    };
+    const gap = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    for (const x of [12, 60, 120, 180]) expect(gap(at(x, 240), rgbToLab(yellow[0], yellow[1], yellow[2]))).toBeLessThan(4);
+    // The dark end of the fade stays dark.
+    expect(at(12, 80)[0]).toBeLessThan(rgbToLab(52, 41, 71)[0] + 5);
   });
 
   it("finds scattered flecks in plain polish", () => {

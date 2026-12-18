@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readDesign, type FlatNail } from "./designReader";
 import { DESIGNS, reflectionLeft, roundTrip } from "./designCheck";
+import { fitArtwork } from "./fitArtwork";
 import { rgbToLab } from "./geometry";
 
 const design = (name: string) => DESIGNS.find((d) => d.name.startsWith(name))!;
@@ -31,6 +32,34 @@ describe("reading a design off a made-up photo", () => {
   it("does not cut into white petals the reflection crosses", () => {
     const { score } = roundTrip(design("blue with white petals"));
     expect(score.regions![1].area).toBeGreaterThan(0.9);
+  }, SLOW);
+
+  it.each(["squoval", "almond"] as const)("puts a moon at the cuticle back at full size (%s)", (outline) => {
+    const { score } = roundTrip(design("navy with a gold moon"), { outline, tilt: outline === "almond" ? 0.35 : 0 });
+    expect(score.regions![1].area).toBeGreaterThan(0.9);
+    expect(score.overlap).toBeGreaterThan(0.95);
+  }, SLOW);
+
+  it("keeps a French tip and diagonal blocks where they were painted", () => {
+    expect(roundTrip(design("nude with a white French tip")).score.overlap).toBeGreaterThan(0.95);
+    const { score } = roundTrip(design("diagonal colour blocks"));
+    expect(score.overlap).toBeGreaterThan(0.95);
+    for (const region of score.regions!) expect(Math.hypot(...region.moved)).toBeLessThan(0.02);
+  }, SLOW);
+
+  it("never shows the finger beside the nail, even where the design was not read", () => {
+    // A design close to skin colour would hide this; bright blue on a pink finger cannot.
+    const { texture } = roundTrip({ name: "blue", paint: () => [40, 90, 220] }, { grow: 4 });
+    const view = fitArtwork(texture, 1.3)!;
+    for (let k = 0; k < view.data.length; k += 4) expect(view.data[k + 2] - view.data[k]).toBeGreaterThan(100);
+  }, SLOW);
+
+  it.each(["squoval", "almond"] as const)("reads a plain colour as it looks where the light falls on it (%s)", (outline) => {
+    const red = rgbToLab(190, 25, 45);
+    const { view } = roundTrip(design("plain red"), { outline, tilt: outline === "almond" ? 0.35 : 0 });
+    const read = rgbToLab(view.data[0], view.data[1], view.data[2]);
+    expect(Math.abs(read[0] - red[0])).toBeLessThan(2);
+    expect(Math.hypot(read[1], read[2])).toBeGreaterThan(Math.hypot(red[1], red[2]) - 2.5);
   }, SLOW);
 
   it("still rebuilds a plain nail as one colour", () => {

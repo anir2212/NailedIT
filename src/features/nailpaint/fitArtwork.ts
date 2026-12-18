@@ -18,6 +18,11 @@ export interface SeenRows {
   to: Float32Array;
   /** Length of the part that was read / width of the nail, both seen from the front. */
   aspect: number;
+  /**
+   * Shares of the nail's length left unread at the cuticle and at the tip, so
+   * the part that was read can go back where it came from. None when left out.
+   */
+  unread?: { cuticle: number; tip: number };
   /** Colour of the finger beside the nail, as Lab. */
   skin?: number[];
 }
@@ -50,8 +55,13 @@ function likeSkin(c: number[], skin: number[]): boolean {
 }
 
 /**
- * The design as seen from the front, filling a rectangle. Where the old nail
- * narrows, the middle of a row stays as it is and its sides stretch to fit.
+ * The design as seen from the front, covering the whole nail, cuticle to tip
+ * and side to side. The part that was read goes back where it was on the
+ * photographed nail, unstretched. What was not read takes paint from the
+ * part that was, so nothing outside it is ever copied: where the photographed
+ * nail narrows (its cuticle corners, a pointed tip) the paint carries on along
+ * the nail from the last row that reached that far out, as a stripe would;
+ * the rim kept clear of skin down each side takes the paint beside it.
  */
 function frontOf(texture: DesignTexture, seen: SeenRows): Picture {
   const w = W;
@@ -62,7 +72,7 @@ function frontOf(texture: DesignTexture, seen: SeenRows): Picture {
     sampleTexture(texture, (frontToColumn(x) - seen.left[j]) / (seen.right[j] - seen.left[j]), (j + 0.5) / rows, px);
     return rgbToLab(px[0], px[1], px[2]);
   };
-  // The sides get stretched, so a sliver of finger or shadow there would show. Walks in to where the paint is sure.
+  // A sliver of finger or shadow at a side would be carried out to the edge. Walks in to where the paint is sure.
   const ends = sides.map((line, side) => {
     const depth = line.map((edge, j) => {
       const into = (d: number) => labAt(j, clamp(edge + (side ? -d : d), 0, 1));
@@ -90,20 +100,36 @@ function frontOf(texture: DesignTexture, seen: SeenRows): Picture {
   let last = rows - 1;
   while (first < least && !wide(first)) first++;
   while (rows - 1 - last < least && !wide(last)) last--;
-  const h = Math.max(32, Math.round((W * seen.aspect * (last + 1 - first)) / rows));
+  const { cuticle, tip } = seen.unread ?? { cuticle: 0, tip: 0 };
+  const read = Math.max(0.05, 1 - cuticle - tip);
+  const h = Math.max(32, Math.round((W * seen.aspect) / read));
+  const inside = (j: number, x: number) => x >= ends[0][j] && x <= ends[1][j];
+  // For each place across, the first and last rows that were read there.
+  const reached = Array.from({ length: w }, (_, x) => {
+    let [from, to] = [-1, -1];
+    for (let j = first; j <= last; j++)
+      if (inside(j, (x + 0.5) / w)) {
+        if (from < 0) from = j;
+        to = j;
+      }
+    return { from, to };
+  });
   const rgb = new Float32Array(w * h * 3);
   for (let y = 0; y < h; y++) {
-    const v = (first + ((y + 0.5) / h) * (last + 1 - first)) / rows;
-    const j = clamp(Math.round(v * rows - 0.5), 0, rows - 1);
-    const middle = (ends[0][j] + ends[1][j]) / 2;
-    const half = clamp(ends[1][j] - ends[0][j], 0.1, 1);
-    // Straight in the middle, easing to a stop at the old nail's side.
-    const turn = half < 0.995 ? Math.sqrt(half ** -2 - 1) : 0;
+    // Rows run from the tip; s is the share of the whole nail from its cuticle.
+    const s = 1 - (y + 0.5) / h;
+    const v = clamp((1 - tip - s) / read, (first + 0.5) / rows, (last + 0.5) / rows);
+    const row = clamp(Math.round(v * rows - 0.5), 0, rows - 1);
     for (let x = 0; x < w; x++) {
-      const t = ((x + 0.5) / w) * 2 - 1;
-      const eased = t / Math.hypot(1, t * turn);
-      const column = frontToColumn(clamp(middle + eased / 2, ends[0][j], ends[1][j]));
-      sampleTexture(texture, (column - seen.left[j]) / (seen.right[j] - seen.left[j]), v, px);
+      const across = (x + 0.5) / w;
+      let [j, at] = [row, v];
+      const { from, to } = reached[x];
+      if (!inside(j, across) && from >= 0 && (j < from || j > to)) {
+        j = clamp(j, from, to);
+        at = (j + 0.5) / rows;
+      }
+      const column = frontToColumn(clamp(across, ends[0][j], ends[1][j]));
+      sampleTexture(texture, (column - seen.left[j]) / (seen.right[j] - seen.left[j]), at, px);
       for (let c = 0; c < 3; c++) rgb[(y * w + x) * 3 + c] = px[c];
     }
   }

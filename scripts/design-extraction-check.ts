@@ -2,7 +2,7 @@
  * Design extraction check: paints known designs onto made-up nail photos,
  * reads them back with the try-on lab's code and prints how far off they are.
  *
- *   npx vite-node scripts/design-extraction-check.ts [--out prototype-results/design-check] [--json]
+ *   npx vite-node scripts/design-extraction-check.ts [--out prototype-results/design-check] [--json] [--set tuned|held-out]
  *
  * Besides the flat-colour designs in designCheck.ts it borrows a few patches of
  * nail art from the shop's own pictures in src/assets (decoded with macOS `sips`;
@@ -14,22 +14,27 @@
  * reflection = what is left of the photo's reflection (worst column, ΔE76
  * against the same design read from a photo without one); cast = ΔE76 between
  * mean colours; overlap / upsideDown = mean region overlap as read and turned
- * round; motifArea / motifMoved / motifColour = worst motif's area read /
- * painted, shift in nail widths and ΔE76; kept = share of the
- * nail's length and width the design was read from (the rest is cut and
- * stretched over).
+ * round; motifArea / motifMoved / motifBend / motifColour = worst motif's area
+ * read / painted, shift of its middle and of its worst row in nail widths, and
+ * ΔE76; kept = share of the nail's length and width the design was read from
+ * (the rest is not stretched over: it takes the paint at the nearest edge).
+ *
+ * Cases come in two sets. "tuned" are the designs the reader was adjusted
+ * on; "held-out" (HELD_OUT in designCheck.ts) are other designs under other
+ * light, for checking that a change holds beyond them. Report them apart.
  */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
-import { DESIGNS, FRONT_ASPECT, reflectionLeft, roundTrip, type Outline, type RGB, type TestDesign } from "../src/features/nailpaint/designCheck";
+import { DESIGNS, FRONT_ASPECT, HELD_OUT, reflectionLeft, roundTrip, type PhotoOptions, type RGB, type TestDesign } from "../src/features/nailpaint/designCheck";
 import { HALF_ARC } from "../src/features/nailpaint/nailSurface";
 
 const args = process.argv.slice(2);
 const outDir = args.includes("--out") ? args[args.indexOf("--out") + 1] : null;
 const asJson = args.includes("--json");
+const only = args.includes("--set") ? args[args.indexOf("--set") + 1] : null;
 
 /** Patches of nail art inside one nail of a shop picture: file, then x0, y0, x1, y1 in its 512 px frame. */
 const PATCHES: [string, number, number, number, number][] = [
@@ -140,29 +145,34 @@ const fromRgba = (p: { width: number; height: number; data: ArrayLike<number> })
 const frontToColumn = (x: number) => (Math.asin(Math.max(-1, Math.min(1, (x * 2 - 1) * Math.sin(HALF_ARC)))) / HALF_ARC + 1) / 2;
 
 const fixed = (v: number | undefined, digits = 1) => (v === undefined || Number.isNaN(v) ? "-" : v.toFixed(digits));
-const cases: { design: TestDesign; outline: Outline; tilt: number }[] = [];
-for (const design of [...DESIGNS, ...assetDesigns()]) {
-  cases.push({ design, outline: "squoval", tilt: 0 });
-  cases.push({ design, outline: "almond", tilt: 0.35 });
-}
+const cases: { set: string; design: TestDesign; options: PhotoOptions }[] = [];
+if (only !== "held-out")
+  for (const design of [...DESIGNS, ...assetDesigns()]) {
+    cases.push({ set: "tuned", design, options: { outline: "squoval", tilt: 0 } });
+    cases.push({ set: "tuned", design, options: { outline: "almond", tilt: 0.35 } });
+  }
+if (only !== "tuned") for (const { design, options } of HELD_OUT) cases.push({ set: "held-out", design, options });
 if (outDir) mkdirSync(outDir, { recursive: true });
 const rows: Record<string, unknown>[] = [];
-for (const { design, outline, tilt } of cases) {
-  const run = roundTrip(design, { outline, tilt });
-  const short = roundTrip(design, { outline, tilt }, 1.1);
+for (const { set, design, options } of cases) {
+  const outline = options.outline ?? "squoval";
+  const run = roundTrip(design, options);
+  const short = roundTrip(design, options, 1.1);
   const s = run.score;
   const motif = s.regions && s.regions.length > 1 ? s.regions.slice(1) : [];
   rows.push({
+    set,
     design: design.name,
     outline,
     kind: run.texture.data.every((v, i) => v === run.texture.data[i % 4]) ? "plain" : "artwork",
     error: +fixed(s.error),
     cast: +fixed(s.cast),
-    reflection: +fixed(reflectionLeft(design, { outline, tilt })),
+    reflection: +fixed(reflectionLeft(design, options)),
     overlap: s.overlap === undefined ? undefined : +fixed(s.overlap, 2),
     upsideDown: s.upsideDown === undefined ? undefined : +fixed(s.upsideDown, 2),
     motifArea: motif.length ? +fixed(Math.min(...motif.map((r) => r.area)), 2) : undefined,
     motifMoved: motif.length ? +fixed(Math.max(...motif.map((r) => Math.hypot(...r.moved))), 3) : undefined,
+    motifBend: motif.length ? +fixed(Math.max(...motif.map((r) => r.bend)), 3) : undefined,
     motifColour: motif.length ? +fixed(Math.max(...motif.map((r) => r.colour))) : undefined,
     baseColour: s.regions ? +fixed(s.regions[0].colour) : undefined,
     shortError: +fixed(short.score.error),
@@ -175,7 +185,7 @@ for (const { design, outline, tilt } of cases) {
       width: view.width, height: view.height,
       at: (x: number, y: number) => design.paint(frontToColumn((x + 0.5) / view.width), 1 - (y + 0.5) / view.height),
     };
-    const file = `${design.name.replace(/[^a-z0-9]+/gi, "-")}-${outline}.png`.toLowerCase();
+    const file = `${set}-${design.name.replace(/[^a-z0-9]+/gi, "-")}-${outline}.png`.toLowerCase();
     writeFileSync(join(outDir, file), sideBySide([fromRgba(run.shot.photo), truth, fromRgba(view), fromRgba(short.view)], 440));
   }
 }

@@ -295,6 +295,7 @@ export function flattenDesign(photo: PixelBuffer, fit: NailFit, finer = 1): Flat
   const seen: SeenRows = {
     left: new Float32Array(height), right: new Float32Array(height), from: new Float32Array(height), to: new Float32Array(height),
     aspect: (fit.length * (1 - ends[0] - ends[1])) / (unrolledWidth(fit, fit.right - fit.left) * FRONT),
+    unread: { cuticle: ends[0], tip: ends[1] },
     skin: [0, 1, 2].map((c) => quantile(beside.map((l) => l[c]), 0.5)),
   };
   heights.forEach((s, j) => {
@@ -302,7 +303,7 @@ export function flattenDesign(photo: PixelBuffer, fit: NailFit, finer = 1): Flat
     const breadth = row.right - row.left;
     const left = row.left + sides[0][j] * breadth;
     const right = row.right - sides[1][j] * breadth;
-    // The trimmed design stretches a little to reach the edges again.
+    // A narrow row is spread over half the width or more, so a pattern is not pinched to a point; `from` and `to` say where the paint really is.
     const span = patternSpan({ left: xToColumn(left, fit), right: xToColumn(right, fit) });
     seen.left[j] = span.left;
     seen.right[j] = span.right;
