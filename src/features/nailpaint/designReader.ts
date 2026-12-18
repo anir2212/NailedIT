@@ -131,6 +131,144 @@ function whitened(c: number[], base: number[]): number | null {
   return apart(rgbToLab(c[0], c[1], c[2]), rgbToLab(lit[0], lit[1], lit[2]));
 }
 
+/** White paint on a colour looks like that colour under this much white light, or more. */
+const OPAQUE = 0.85;
+
+/** How much white light lies over `base` to make `c`: 0 none, 1 all white. Both in RGB. */
+function veilOver(c: number[], base: number[]): number {
+  const room = base.map((v) => 255 - v);
+  return room.reduce((sum, r, i) => sum + r * (c[i] - base[i]), 0) / Math.max(1, room.reduce((sum, r) => sum + r * r, 0));
+}
+
+/**
+ * A window or lamp reflected in the polish: a long, narrow band running down
+ * the nail, lighter than the paint on both sides and tinted by it. It runs
+ * across whatever is painted there, so it is looked for row by row rather than
+ * as one patch of colour, and white paint elsewhere on the nail does not hide
+ * it. Its pixels are painted over with the paint beside them, in place, and
+ * returned as a mask.
+ *
+ * Paint is opaque, so pixels that are nearly white are never taken. A band
+ * that reaches both ends of the nail, is as thin as a brush line, or runs
+ * beside white paint is left alone too.
+ */
+function findLanes(channels: Float32Array[], lab: Lab[], labels: Int8Array, w: number, h: number): Uint8Array {
+  const count = w * h;
+  const cleared = new Uint8Array(count);
+  const rgbAt = (k: number) => [channels[0][k], channels[1][k], channels[2][k]];
+  const scaled = (r: number) => Math.max(2, Math.round((r * w) / 192));
+  const reaches = [4, 7, 10, 14, 19].map(scaled);
+  /** Lighter than the paint either side, and that paint still shows through. */
+  const veiled = new Uint8Array(count);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const k = y * w + x;
+      for (const r of reaches) {
+        if (x - r < 0 || x + r >= w) break;
+        if (lab[k][0] < Math.max(lab[k - r][0], lab[k + r][0]) + 10) continue;
+        const through = [k - r, k + r].some((n) => {
+          const tint = whitened(rgbAt(k), rgbAt(n));
+          return tint !== null && tint < 10 + 0.09 * Math.hypot(lab[n][1], lab[n][2]) && veilOver(rgbAt(k), rgbAt(n)) < OPAQUE;
+        });
+        if (!through) continue;
+        veiled[k] = 1;
+        break;
+      }
+    }
+  // Pieces that are narrow in every row. A reflection follows the nail, but the
+  // texture stretches each row to the nail's width, so it bends where the nail tapers.
+  const pieces = findPatches(Int8Array.from(veiled), w, h).flatMap((p) => {
+    if (p.label !== 1 || p.pixels.length <= 12) return [];
+    const runs = new Map<number, [number, number]>();
+    for (const k of p.pixels) {
+      const [x, y] = [k % w, (k / w) | 0];
+      const run = runs.get(y);
+      runs.set(y, run ? [Math.min(run[0], x), Math.max(run[1], x)] : [x, x]);
+    }
+    if ([...runs.values()].some(([a, b]) => b - a > w * 0.12)) return [];
+    const ys = [...runs.keys()].sort((a, b) => a - b);
+    const middle = (y: number) => (runs.get(y)![0] + runs.get(y)![1]) / 2;
+    return [{ pixels: p.pixels, y0: ys[0], y1: ys[ys.length - 1], top: middle(ys[0]), bottom: middle(ys[ys.length - 1]) }];
+  });
+  // A band broken where it crosses paint it does not show on is still one band.
+  pieces.sort((a, b) => a.y0 - b.y0);
+  const used = new Uint8Array(pieces.length);
+  pieces.forEach((piece, i) => {
+    if (used[i]) return;
+    used[i] = 1;
+    const band = [piece];
+    let last = piece;
+    for (let j = i + 1; j < pieces.length; j++) {
+      const next = pieces[j];
+      if (used[j] || next.y0 < last.y1 - h * 0.02 || next.y0 - last.y1 > h * 0.25 || Math.abs(next.top - last.bottom) > w * 0.05) continue;
+      used[j] = 1;
+      band.push(next);
+      last = next;
+    }
+    const pixels = band.flatMap((p) => p.pixels);
+    const ys = pixels.map((k) => (k / w) | 0);
+    const [y0, y1] = [band[0].y0, last.y1];
+    const rows = new Set(ys).size;
+    const long = y1 - y0 + 1 >= h * 0.3 && rows >= (y1 - y0 + 1) * 0.45;
+    const breadth = pixels.length / rows;
+    const endToEnd = y0 < h * 0.03 && y1 > h * 0.97;
+    // Along the nail, give or take the bend.
+    const along = Math.abs(last.bottom - band[0].top) < w * 0.35;
+    if (!long || !along || breadth < w * 0.025 || breadth > w * 0.1 || endToEnd) return;
+    // The band's edges, row by row, steadied so rows where it crossed white paint follow the rest.
+    const reach = Math.max(2, Math.round(h * 0.015));
+    const edges = [0, 1].map((side) => {
+      const found = new Float32Array(h).fill(NaN);
+      for (const k of pixels) {
+        const [x, y] = [k % w, (k / w) | 0];
+        found[y] = Number.isNaN(found[y]) ? x : side ? Math.max(found[y], x) : Math.min(found[y], x);
+      }
+      return Float32Array.from(found, (_, y) => {
+        const near = Array.from(found.slice(Math.max(y0, y - reach * 4), Math.min(y1, y + reach * 4) + 1)).filter((v) => !Number.isNaN(v));
+        return near.length ? quantile(near, side ? 0.75 : 0.25) : NaN;
+      });
+    });
+    const step = scaled(4);
+    /** How well `c` is the paint at `n` under white light; Infinity when it cannot be. */
+    const under = (k: number, n: number) => {
+      const [c, base] = [rgbAt(k), rgbAt(n)];
+      const t = veilOver(c, base);
+      if (t < -0.05 || t >= OPAQUE) return Infinity;
+      const lit = base.map((v) => v + clamp(t, 0, 1) * (255 - v));
+      return apart(lab[k], rgbToLab(lit[0], lit[1], lit[2]));
+    };
+    // A reflection fades out at its ends, past where it was found.
+    const lines: { y: number; a: number; b: number; sides: number[] }[] = [];
+    for (let y = Math.max(0, y0 - reach * 2); y <= Math.min(h - 1, y1 + reach * 2); y++) {
+      const at = clamp(y, y0, y1);
+      const [a, b] = [Math.round(edges[0][at]), Math.round(edges[1][at])];
+      if (Number.isNaN(a) || Number.isNaN(b)) continue;
+      // On each side, the darkest of a few pixels just clear of the band: its glow can reach past the edge.
+      const sides = [-1, 1].flatMap((dir) => {
+        const options = [0, 1, 2, 3].map((d) => (dir < 0 ? a - step - d : b + step + d)).filter((i) => i >= 0 && i < w).map((i) => y * w + i);
+        return options.length ? [options.reduce((best, n) => (lab[n][0] < lab[best][0] ? n : best))] : [];
+      });
+      if (sides.length) lines.push({ y, a, b, sides });
+    }
+    // Where the band runs along or through white paint, shaded white and a reflection
+    // look alike, so it is safer to leave the whole band than to cut into the paint.
+    const white = (n: number) => lab[n][0] > 82 && Math.hypot(lab[n][1], lab[n][2]) < 14;
+    if (lines.filter(({ sides }) => sides.some(white) && !sides.every(white)).length > lines.length * 0.08) return;
+    for (const { y, a, b, sides } of lines)
+      // The band's soft rim goes with it.
+      for (let x = Math.max(0, a - 2); x <= Math.min(w - 1, b + 2); x++) {
+        const k = y * w + x;
+        const paint = sides.reduce((best, n) => (under(k, n) < under(k, best) ? n : best), sides[0]);
+        if (under(k, paint) > 12 + 0.12 * Math.hypot(lab[paint][1], lab[paint][2])) continue;
+        for (let c = 0; c < 3; c++) channels[c][k] = channels[c][paint];
+        labels[k] = labels[paint];
+        lab[k] = lab[paint];
+        cleared[k] = 1;
+      }
+  });
+  return cleared;
+}
+
 /** Same paint in shade: darker, with no more colour than before. */
 const shaded = (c: Lab, base: Lab) => {
   const t = clamp(c[0] / Math.max(1, base[0]), 0, 1);
@@ -191,6 +329,7 @@ export function readDesign(flat: FlatNail): Reading {
 
   /** Pixels that were covered by a reflection. */
   const glare = new Uint8Array(count);
+  const lanes = findLanes(channels, lab, labels, w, h);
   for (let pass = 0; pass < 6; pass++) {
     let moved = false;
     const patches = findPatches(labels, w, h).sort((a, b) => a.pixels.length - b.pixels.length);
@@ -269,7 +408,7 @@ export function readDesign(flat: FlatNail): Reading {
     if (!moved) break;
   }
 
-  const lit = glare.reduce((sum, v) => sum + v, 0) / count;
+  const lit = glare.reduce((sum, v, k) => sum + (v | lanes[k]), 0) / count;
   if (isPlain(lab, valid, glare, w, h)) return { kind: "plain", texture: rebuildPlain(flat, channels, glare), lit };
   removeLight(channels, lab, palette, labels, glare, w, h);
   return { kind: "artwork", texture: crispen(channels, w, h, flat.aspect), lit };
@@ -300,15 +439,22 @@ function isPlain(lab: Lab[], valid: Uint8Array, glare: Uint8Array, w: number, h:
     const lines = (of: (k: number) => number, size: number, value: (k: number) => number) => {
       const groups: number[][] = Array.from({ length: size }, () => []);
       for (const k of inner) groups[of(k)].push(value(k));
-      return groups.map((g) => (g.length > 5 ? quantile(g, 0.5) : 0));
+      const middle = groups.map((g) => (g.length > 5 ? quantile(g, 0.5) : 0));
+      // Only every other line near the middle is sampled. The rest would count as
+      // "no change" and hide a stripe or a French tip a few lines wide.
+      const sampled = middle.filter((_, i) => groups[i].length > 5);
+      // Light changes slowly; a painted stripe stands out from the lines around it.
+      const bump = sampled.reduce((most, v, i) => Math.max(most, Math.abs(v - quantile(sampled.slice(Math.max(0, i - 10), i + 11), 0.5))), 0);
+      return { middle, bump, range: (q: number) => quantile(sampled, 1 - q) - quantile(sampled, q) };
     };
     const across = lines((k) => k % w, w, (k) => soft[c][k] - mid);
-    const down = lines((k) => (k / w) | 0, h, (k) => soft[c][k] - mid - across[k % w]);
+    const down = lines((k) => (k / w) | 0, h, (k) => soft[c][k] - mid - across.middle[k % w]);
     const limit = c === 0 ? 22 : 13;
-    if (quantile(down, 0.95) - quantile(down, 0.05) > limit) return false;
-    if (c > 0 && quantile(across, 0.92) - quantile(across, 0.08) > 22) return false;
-    if (c === 0 && quantile(across, 0.92) - quantile(across, 0.08) > 38) return false;
-    inner.forEach((k, i) => (off[i] += (soft[c][k] - mid - across[k % w] - down[(k / w) | 0]) ** 2));
+    if (down.range(0.05) > limit) return false;
+    if (c > 0 && across.range(0.08) > 22) return false;
+    if (c === 0 && across.range(0.08) > 38) return false;
+    if (across.bump > (c === 0 ? 12 : 9)) return false;
+    inner.forEach((k, i) => (off[i] += (soft[c][k] - mid - across.middle[k % w] - down.middle[(k / w) | 0]) ** 2));
   }
   const left = off.map(Math.sqrt);
   return quantile(left, 0.9) < 7.5 && quantile(left, 0.98) < 13;
