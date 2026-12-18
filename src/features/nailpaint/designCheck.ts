@@ -7,6 +7,7 @@
  *
  * Used by designCheck.test.ts and scripts/design-extraction-check.ts.
  */
+import type { ReaderOptions } from "./designReader";
 import { columnToFront, fitArtwork, type FrontView } from "./fitArtwork";
 import { add, clamp, hash2, rgbToLab, scale, type Vec } from "./geometry";
 import { facing, fitNail, HALF_ARC, straighten, toLocal, xToColumn, type NailFit, type NailMask } from "./nailSurface";
@@ -25,7 +26,8 @@ export interface TestDesign {
 
 export type Outline = "squoval" | "almond";
 
-export interface PhotoOptions {
+export interface PhotoOptions extends ReaderOptions {
+  // `designReaderV2` reads the photo back with the experimental reader. Off by default, as in the app.
   outline?: Outline;
   /** Turn of the nail in the photo, radians; 0 points the tip straight up. */
   tilt?: number;
@@ -128,11 +130,11 @@ export function paintDesignPhoto(design: TestDesign, options: PhotoOptions = {})
 }
 
 /** Reads the design back the way the try-on lab does: fit, straighten, unroll. */
-export function readBack(shot: DesignPhoto): { texture: DesignTexture; fit: NailFit } {
+export function readBack(shot: DesignPhoto, reader: ReaderOptions = {}): { texture: DesignTexture; fit: NailFit } {
   const rough = fitNail(shot.mask, shot.hint);
   if (!rough) throw new Error("The test nail could not be fitted.");
   const fit = straighten(shot.mask, rough);
-  return { texture: unrollDesign(shot.photo, fit), fit };
+  return { texture: unrollDesign(shot.photo, fit, { designReaderV2: reader.designReaderV2 === true }), fit };
 }
 
 /** Length / width of the test nail, seen from the front. */
@@ -260,7 +262,7 @@ export function score(view: FrontView, design: TestDesign, outline: Outline = "s
 /** Extracts `design` from a made-up photo and fits it to a nail of `aspect` (length / width from the front). */
 export function roundTrip(design: TestDesign, options: PhotoOptions = {}, aspect = FRONT_ASPECT) {
   const shot = paintDesignPhoto(design, options);
-  const { texture, fit } = readBack(shot);
+  const { texture, fit } = readBack(shot, options);
   const view = fitArtwork(texture, aspect);
   if (!view) throw new Error("No front view.");
   const seen = texture.seen!;
@@ -279,7 +281,7 @@ export function roundTrip(design: TestDesign, options: PhotoOptions = {}, aspect
  * mean colour difference (ΔE76) over the middle of the nail is returned.
  */
 export function reflectionLeft(design: TestDesign, options: PhotoOptions = {}, aspect = FRONT_ASPECT): number {
-  const read = (glare: boolean) => fitArtwork(readBack(paintDesignPhoto(design, { ...options, glare })).texture, aspect)!;
+  const read = (glare: boolean) => fitArtwork(readBack(paintDesignPhoto(design, { ...options, glare }), options).texture, aspect)!;
   const [shone, clean] = [read(true), read(false)];
   const { width: w, height: h } = shone;
   let worst = 0;

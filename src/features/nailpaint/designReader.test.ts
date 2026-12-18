@@ -6,6 +6,9 @@ import { readLook, surfaceAngles } from "./handPhoto";
 import { HALF_ARC, toPhoto, columnToX, type NailFit } from "./nailSurface";
 import { wearDesign } from "./nailTryOn";
 
+/** The experimental reader, which is off by default. */
+const V2 = { designReaderV2: true };
+
 const W = 192;
 const H = 320;
 const nail = (paint: (x: number, y: number) => number[]): FlatNail => {
@@ -22,6 +25,7 @@ describe("readDesign", () => {
     expect(read.texture.glitter).toBeUndefined();
   });
 
+  // The experimental reader (designReaderV2) only.
   it("reads one colour as it is where it faces the light, not as the average of its shaded sides", () => {
     // Light falls off towards the sides as it does on a curved nail: in light, not in the picture's numbers.
     const toLight = (v: number) => (v / 255) ** 2.2;
@@ -29,15 +33,16 @@ describe("readDesign", () => {
     const read = readDesign(nail((x) => {
       const light = 0.5 + 0.5 * Math.cos(((x + 0.5) / W - 0.5) * 2.4);
       return red.map((v) => 255 * (toLight(v) * light) ** (1 / 2.2));
-    }));
+    }), V2);
     expect(read.kind).toBe("plain");
     const [got, want] = [rgbToLab(read.texture.data[0], read.texture.data[1], read.texture.data[2]), rgbToLab(red[0], red[1], red[2])];
     expect(Math.abs(got[0] - want[0])).toBeLessThan(1.2);
   });
 
+  // The experimental reader (designReaderV2) only.
   it("evens out shade, but leaves a colour that is painted to fade across the nail", () => {
     const yellow = [250, 215, 30];
-    const read = readDesign(nail((x, y) => (y < 160 ? [40 + x, 30 + x * 0.9, 60 + x * 0.9] : yellow)));
+    const read = readDesign(nail((x, y) => (y < 160 ? [40 + x, 30 + x * 0.9, 60 + x * 0.9] : yellow)), V2);
     expect(read.kind).toBe("artwork");
     const t = read.texture;
     const at = (x: number, y: number) => {

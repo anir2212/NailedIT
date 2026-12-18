@@ -11,7 +11,7 @@ import { extensionRatio } from "@/features/vision/nailGeometry";
 import type { Finger, NailLength, NailShape } from "@/types/nails";
 import { sampleBilinearRGBA, type PixelBuffer } from "./curvedPlacement";
 import { clamp, dot, hash2, labToRgb, luminance, norm, perp, rgbToLab, sub, trimmedMean, type Vec } from "./geometry";
-import { readDesign, steepen, type FlatNail } from "./designReader";
+import { readDesign, steepen, type FlatNail, type ReaderOptions } from "./designReader";
 import { columnToFront, fitArtwork, type SeenRows } from "./fitArtwork";
 import { readLook, surfaceAngles, type NailLook } from "./handPhoto";
 import { columnToX, facing, HALF_ARC, rowAt, toLocal, toPhoto, TYPICAL_ASPECT, xToColumn, type FingerHint, type NailFit, type NailMask } from "./nailSurface";
@@ -137,13 +137,13 @@ const columnsOf = (fit: NailFit, s: number): Span => {
   return { left: xToColumn(row.left, fit), right: xToColumn(row.right, fit) };
 };
 
-/** Flattens the design on one photographed nail, ready to wear. */
-export const unrollDesign = (photo: PixelBuffer, fit: NailFit): DesignTexture => {
-  const flat = flattenDesign(photo, fit);
-  const { kind, texture } = readDesign(flat);
+/** Flattens the design on one photographed nail, ready to wear. `reader` picks the experimental reader; off by default. */
+export const unrollDesign = (photo: PixelBuffer, fit: NailFit, reader: ReaderOptions = {}): DesignTexture => {
+  const flat = flattenDesign(photo, fit, 1, reader);
+  const { kind, texture } = readDesign(flat, reader);
   // A large, sharp photo holds more detail than the design was read at.
   const finer = Math.min(3, Math.round(Math.min(fit.right - fit.left, (fit.length * TEX_W) / TEX_H) / TEX_W));
-  return { ...(kind === "artwork" && finer > 1 ? restoreDetail(texture, flattenDesign(photo, fit, finer)) : texture), seen: flat.seen };
+  return { ...(kind === "artwork" && finer > 1 ? restoreDetail(texture, flattenDesign(photo, fit, finer, reader)) : texture), seen: flat.seen };
 };
 
 /**
@@ -228,7 +228,7 @@ export function filedWidth(form: NailForm, fromTip: number, spare: number): numb
 }
 
 /** The nail laid flat, with the photo's own light still on it. `finer` multiplies the texture's size. */
-export function flattenDesign(photo: PixelBuffer, fit: NailFit, finer = 1): FlatNail {
+export function flattenDesign(photo: PixelBuffer, fit: NailFit, finer = 1, reader: ReaderOptions = {}): FlatNail {
   const [width, height] = [TEX_W * finer, TEX_H * finer];
   const data = new Uint8ClampedArray(width * height * 4);
   const valid = new Uint8Array(width * height);
@@ -295,7 +295,8 @@ export function flattenDesign(photo: PixelBuffer, fit: NailFit, finer = 1): Flat
   const seen: SeenRows = {
     left: new Float32Array(height), right: new Float32Array(height), from: new Float32Array(height), to: new Float32Array(height),
     aspect: (fit.length * (1 - ends[0] - ends[1])) / (unrolledWidth(fit, fit.right - fit.left) * FRONT),
-    unread: { cuticle: ends[0], tip: ends[1] },
+    // Only the experimental reader puts the read part back unstretched (see fitArtwork).
+    ...(reader.designReaderV2 === true ? { unread: { cuticle: ends[0], tip: ends[1] } } : {}),
     skin: [0, 1, 2].map((c) => quantile(beside.map((l) => l[c]), 0.5)),
   };
   heights.forEach((s, j) => {
@@ -303,7 +304,8 @@ export function flattenDesign(photo: PixelBuffer, fit: NailFit, finer = 1): Flat
     const breadth = row.right - row.left;
     const left = row.left + sides[0][j] * breadth;
     const right = row.right - sides[1][j] * breadth;
-    // A narrow row is spread over half the width or more, so a pattern is not pinched to a point; `from` and `to` say where the paint really is.
+    // The trimmed design stretches a little to reach the edges again. A narrow row is spread over
+    // half the width or more, so a pattern is not pinched to a point; `from` and `to` say where the paint really is.
     const span = patternSpan({ left: xToColumn(left, fit), right: xToColumn(right, fit) });
     seen.left[j] = span.left;
     seen.right[j] = span.right;

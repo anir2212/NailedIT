@@ -73,6 +73,7 @@ describe("fitArtwork", () => {
     expect(box(view, isRed).height).toBeLessThan(0.36);
   });
 
+  // Only the experimental reader (designReaderV2) records `unread`, which turns this placement on.
   it("puts what was read back where it came from, instead of stretching it over the part that was not", () => {
     // Read from 10% to 90% across and from 10% (cuticle) to 95% (tip) along; the nail is 1.7 widths long.
     const front = (column: number) => columnToFront(column);

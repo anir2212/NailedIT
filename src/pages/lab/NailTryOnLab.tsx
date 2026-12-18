@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Camera, ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { classifyCameraError } from "@/features/vision/cameraSupport";
 import { toast } from "sonner";
+import { useSearchParams } from "react-router-dom";
 import PageShell from "@/components/layout/PageShell";
 import { shapes } from "@/data/nailOptions";
 import { assignDesigns, designNails, findNails, toWorkingCanvas, turnDesign, type NailPhoto } from "@/features/nailpaint/findNails";
+import type { ReaderOptions } from "@/features/nailpaint/designReader";
 import { readFocus, readLook, readSkin, readWhite } from "@/features/nailpaint/handPhoto";
 import { GUIDE, measurePixels } from "@/features/nailpaint/pixelData";
 import { toPhoto } from "@/features/nailpaint/nailSurface";
@@ -24,14 +26,15 @@ interface Design {
   nails: { finger: Finger | null; texture: DesignTexture }[];
   turn: () => Design;
 }
-const photoDesign = (photo: NailPhoto): Design => {
+/** `reader` picks the experimental design reader (?reader=v2); off by default. */
+const photoDesign = (photo: NailPhoto, reader: ReaderOptions = {}): Design => {
   const fits = photo.nails.map((n) => n.fit);
   const form = readForm(fits);
   const white = WHITE_PAINT * readWhite(photo.image, fits);
   const skin = readSkin(photo.image, fits);
   return {
-    nails: photo.nails.map((n) => ({ finger: n.finger, texture: { ...unrollDesign(photo.image, n.fit), form, white, skin, focus: readFocus(photo.image, n.fit).blur / (n.fit.right - n.fit.left) } })),
-    turn: () => photoDesign(turnDesign(photo)),
+    nails: photo.nails.map((n) => ({ finger: n.finger, texture: { ...unrollDesign(photo.image, n.fit, reader), form, white, skin, focus: readFocus(photo.image, n.fit).blur / (n.fit.right - n.fit.left) } })),
+    turn: () => photoDesign(turnDesign(photo), reader),
   };
 };
 /** Press-ons are out of sight while the painted look is being perfected. */
@@ -64,6 +67,9 @@ const pill = (on: boolean) =>
 const FINDING = "Finding your nails…";
 
 const NailTryOnLab = () => {
+  // Experimental design reader, only with ?reader=v2 in the address. Off by default.
+  const [params] = useSearchParams();
+  const readerV2 = params.get("reader") === "v2";
   const [design, setDesign] = useState<Design | null>(null);
   const [designSrc, setDesignSrc] = useState<string | null>(null);
   const [link, setLink] = useState("");
@@ -128,7 +134,7 @@ const NailTryOnLab = () => {
   const wearPhoto = async (src: string) => {
     const found = await readPhoto(src);
     if (!found.nails.length) throw new Error("No nails found in that design photo. Use one where the nails are clearly visible.");
-    setDesign(photoDesign(designNails(found)));
+    setDesign(photoDesign(designNails(found), { designReaderV2: readerV2 }));
     setDesignSrc(src);
     setSwaps({});
   };
@@ -360,6 +366,11 @@ const NailTryOnLab = () => {
 
   return (
     <PageShell eyebrow="Prototype" title="Wear a design" intro="Add a photo of your hand and any nail design, and see it on your nails. Unlike our shop try-on, this prototype sends your photos to our nail finder server, hosted by Modal." width="wide">
+      {readerV2 && (
+        <p role="status" className="mb-4 rounded-xl border border-amber-400 bg-amber-50 px-4 py-2 font-body text-sm text-amber-900">
+          Experimental design reader (v2) is on for designs added from now. Remove <code>?reader=v2</code> from the address to go back to the standard reader.
+        </p>
+      )}
       <div className="grid lg:grid-cols-[1fr_340px] gap-6 items-start">
         <section className="lg:sticky lg:top-24">
           <div ref={stage} aria-busy={loading !== null} className="relative overflow-hidden rounded-2xl border border-border bg-muted/40 scroll-mt-24 scroll-mb-4">

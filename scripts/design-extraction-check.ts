@@ -2,7 +2,11 @@
  * Design extraction check: paints known designs onto made-up nail photos,
  * reads them back with the try-on lab's code and prints how far off they are.
  *
- *   npx vite-node scripts/design-extraction-check.ts [--out prototype-results/design-check] [--json] [--set tuned|held-out]
+ *   npx vite-node scripts/design-extraction-check.ts [--reader v1|v2] [--out prototype-results/design-check] [--json] [--set tuned|held-out]
+ *
+ * --reader picks the reader: v1 (the default) is the one the app uses, the
+ * 17 Dec reader; v2 is the experimental one (`designReaderV2`), which the app
+ * only uses on /lab/try-on?reader=v2.
  *
  * Besides the flat-colour designs in designCheck.ts it borrows a few patches of
  * nail art from the shop's own pictures in src/assets (decoded with macOS `sips`;
@@ -35,6 +39,9 @@ const args = process.argv.slice(2);
 const outDir = args.includes("--out") ? args[args.indexOf("--out") + 1] : null;
 const asJson = args.includes("--json");
 const only = args.includes("--set") ? args[args.indexOf("--set") + 1] : null;
+const reader = args.includes("--reader") ? args[args.indexOf("--reader") + 1] : "v1";
+if (reader !== "v1" && reader !== "v2") throw new Error(`--reader is v1 or v2, not ${reader}`);
+const designReaderV2 = reader === "v2";
 
 /** Patches of nail art inside one nail of a shop picture: file, then x0, y0, x1, y1 in its 512 px frame. */
 const PATCHES: [string, number, number, number, number][] = [
@@ -148,10 +155,10 @@ const fixed = (v: number | undefined, digits = 1) => (v === undefined || Number.
 const cases: { set: string; design: TestDesign; options: PhotoOptions }[] = [];
 if (only !== "held-out")
   for (const design of [...DESIGNS, ...assetDesigns()]) {
-    cases.push({ set: "tuned", design, options: { outline: "squoval", tilt: 0 } });
-    cases.push({ set: "tuned", design, options: { outline: "almond", tilt: 0.35 } });
+    cases.push({ set: "tuned", design, options: { outline: "squoval", tilt: 0, designReaderV2 } });
+    cases.push({ set: "tuned", design, options: { outline: "almond", tilt: 0.35, designReaderV2 } });
   }
-if (only !== "tuned") for (const { design, options } of HELD_OUT) cases.push({ set: "held-out", design, options });
+if (only !== "tuned") for (const { design, options } of HELD_OUT) cases.push({ set: "held-out", design, options: { ...options, designReaderV2 } });
 if (outDir) mkdirSync(outDir, { recursive: true });
 const rows: Record<string, unknown>[] = [];
 for (const { set, design, options } of cases) {
@@ -185,10 +192,10 @@ for (const { set, design, options } of cases) {
       width: view.width, height: view.height,
       at: (x: number, y: number) => design.paint(frontToColumn((x + 0.5) / view.width), 1 - (y + 0.5) / view.height),
     };
-    const file = `${set}-${design.name.replace(/[^a-z0-9]+/gi, "-")}-${outline}.png`.toLowerCase();
+    const file = `${reader}-${set}-${design.name.replace(/[^a-z0-9]+/gi, "-")}-${outline}.png`.toLowerCase();
     writeFileSync(join(outDir, file), sideBySide([fromRgba(run.shot.photo), truth, fromRgba(view), fromRgba(short.view)], 440));
   }
 }
 if (asJson) console.log(JSON.stringify(rows, null, 1));
 else console.table(rows);
-console.log(`front aspect of the test nail: ${FRONT_ASPECT.toFixed(2)}; "short" refits to 1.10`);
+console.log(`reader: ${reader}${designReaderV2 ? " (experimental)" : ""}; front aspect of the test nail: ${FRONT_ASPECT.toFixed(2)}; "short" refits to 1.10`);
